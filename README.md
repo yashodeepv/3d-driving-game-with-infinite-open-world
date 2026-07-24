@@ -16,6 +16,16 @@ open index.html
 It needs an internet connection the first time (three.js loads from a CDN).
 Press any key to start.
 
+## Rides & worlds
+
+Pick from the title screen (or via URL):
+
+- **Car** 🏎 or **Bike** 🏍 — the bike is a neon café-racer with a rider that
+  leans hard into every corner (`?vehicle=bike`).
+- **Open** 🏔 or **City** 🌆 — the open world is endless wilderness and winding
+  highways; the city is an infinite downtown of skyscrapers with lit windows,
+  a tight street grid, and sidewalks (`?world=city`).
+
 ## The world
 
 - **Infinite terrain**, streamed in chunks around you, with a floating-origin
@@ -42,8 +52,13 @@ Press any key to start.
   leaving skid marks and tire smoke. Long drifts bank score.
 - **Nitro orbs** float along the roads; collect them and hit **SHIFT** for
   flame-spitting boost with a cyan exhaust trail.
-- **Neon jump ramps** appear along the highways — hit them at speed to launch
-  into big air.
+- **Neon jump ramps** appear along the roads — symmetric wedges you can hit
+  from either direction, plus curved **kicker ramps** that fling you into a
+  backflip. In the air, W/S flip and A/D barrel-roll; land clean rotations for
+  big combo-multiplied points (over-rotate and you wipe out).
+- **Nitro works mid-air** too — hold it off a jump for extra distance and to
+  spin faster. Roads come in textured **asphalt** (grain, cracks, lane paint)
+  and **dirt** (gravel with wheel ruts) varieties.
 - **Checkpoint beacons**: a pillar of light marks a target down the road
   network, with a HUD arrow and countdown. Reach it in time for bonus points
   and a nitro refill.

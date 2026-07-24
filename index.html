@@ -116,8 +116,22 @@
     font-size: 16px; letter-spacing: 0.12em; text-align: left; color: #b9dfe9;
   }
   #controls b { font-family: 'Orbitron', monospace; font-size: 13px; color: #ffd166; }
+  #modesel { margin-top: 30px; display: flex; gap: 30px; flex-wrap: wrap; justify-content: center; }
+  .mgroup { display: flex; align-items: center; gap: 8px; }
+  .mlabel { font-family: 'Orbitron', monospace; font-size: 12px; letter-spacing: 0.3em; color: #7fd8e8; margin-right: 4px; }
+  .mbtn {
+    pointer-events: auto; cursor: pointer; font-family: 'Rajdhani', sans-serif; font-weight: 600;
+    font-size: 15px; letter-spacing: 0.12em; color: #b9dfe9;
+    background: rgba(10,20,40,0.4); border: 1.5px solid rgba(0,240,255,0.35);
+    border-radius: 8px; padding: 7px 14px; transition: all 0.15s;
+  }
+  .mbtn:hover { border-color: rgba(0,240,255,0.7); color: #eafcff; }
+  .mbtn.sel {
+    background: rgba(0,240,255,0.22); border-color: #00f0ff; color: #fff;
+    box-shadow: 0 0 16px rgba(0,240,255,0.5);
+  }
   #pressany {
-    margin-top: 40px; font-family: 'Orbitron', monospace; font-size: 17px; letter-spacing: 0.4em;
+    margin-top: 30px; font-family: 'Orbitron', monospace; font-size: 17px; letter-spacing: 0.4em;
     color: #ff9adf; animation: blink 1.6s ease-in-out infinite;
   }
   @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
@@ -218,7 +232,8 @@
 
 <div class="hud" id="help">
   <b>WASD / ARROWS</b> drive &nbsp; <b>SPACE</b> drift<br>
-  <b>SHIFT</b> nitro &nbsp; <b>C</b> camera &nbsp; <b>R</b> rescue<br>
+  <b>SHIFT</b> nitro (works mid-air) &nbsp; <b>C</b> camera &nbsp; <b>R</b> rescue<br>
+  <b>IN AIR</b> W/S flip · A/D barrel roll<br>
   <b>M</b> sound &nbsp; <b>P</b> pause &nbsp; <b>H</b> hide this
 </div>
 
@@ -256,10 +271,23 @@
   <div id="controls">
     <b>WASD / ARROWS</b><span>accelerate · brake · steer</span>
     <b>SPACE</b><span>handbrake — hold to drift</span>
-    <b>SHIFT</b><span>nitro boost (collect the orbs)</span>
+    <b>SHIFT</b><span>nitro boost — also thrusts in mid-air</span>
+    <b>IN AIR</b><span>W/S flip · A/D barrel roll off ramps</span>
     <b>C / R</b><span>camera · rescue to nearest road</span>
     <b>M / P / H</b><span>sound · pause · hide HUD hints</span>
     <b>GAMEPAD</b><span>stick steer · RT gas · A drift · RB nitro</span>
+  </div>
+  <div id="modesel">
+    <div class="mgroup">
+      <span class="mlabel">RIDE</span>
+      <button class="mbtn" data-mode="vehicle:car">🏎 CAR</button>
+      <button class="mbtn" data-mode="vehicle:bike">🏍 BIKE</button>
+    </div>
+    <div class="mgroup">
+      <span class="mlabel">WORLD</span>
+      <button class="mbtn" data-mode="world:open">🏔 OPEN</button>
+      <button class="mbtn" data-mode="world:city">🌆 CITY</button>
+    </div>
   </div>
   <div id="pressany">PRESS ANY KEY TO IGNITE</div>
 </div>
@@ -300,6 +328,7 @@ const TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
 const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const wrapPi = (a) => { a %= TAU; if (a > Math.PI) a -= TAU; else if (a < -Math.PI) a += TAU; return a; };
 
 /* ---------------- seed & noise ---------------- */
 const urlParams = new URLSearchParams(location.search);
@@ -315,6 +344,26 @@ if (IS_TOUCH) {
   document.getElementById('seedline').insertAdjacentHTML('afterend',
     '<div style="margin-top:8px;font-size:14px;letter-spacing:0.25em;color:#6fa8b8">🔄 LANDSCAPE RECOMMENDED</div>');
 }
+
+/* ---------------- mode: vehicle & world ---------------- */
+const VEHICLE = urlParams.get('vehicle') === 'bike' ? 'bike' : 'car';
+const WORLD = urlParams.get('world') === 'city' ? 'city' : 'open';
+const CITY = WORLD === 'city';
+// title-screen pickers reload the page with the chosen mode, keeping the same seed
+function setMode(param, val) {
+  const p = new URLSearchParams(location.search);
+  p.set(param, val);
+  p.set('seed', SEED);
+  location.search = p.toString();
+}
+(function wireModeUI() {
+  for (const el of document.querySelectorAll('#modesel [data-mode]')) {
+    const [param, val] = el.dataset.mode.split(':');
+    if ((param === 'vehicle' ? VEHICLE : WORLD) === val) el.classList.add('sel');
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); setMode(param, val); });
+  }
+})();
+if (CITY) document.getElementById('biome').textContent = 'DOWNTOWN';
 
 function ihash(ix, iz, s) {
   let h = Math.imul(ix, 374761393) ^ Math.imul(iz, 668265263) ^ Math.imul(s + SEED, 2246822519);
@@ -350,8 +399,8 @@ function mulberry32(a) {
 /* ---------------- world layout ---------------- */
 const CH = 100;          // chunk size (m)
 const VIEW = IS_TOUCH ? 5 : 6;   // chunk view radius (smaller on mobile GPUs)
-const RS = 400;          // road grid spacing
-const RW = 13;           // road width
+const RS = CITY ? 190 : 400;     // road grid spacing (tight blocks downtown)
+const RW = CITY ? 15 : 13;       // road width
 const RH = RW / 2;
 const WATER = -8;
 const CAR_LIFT = 0.03;
@@ -367,7 +416,8 @@ function roadCurve(k, t) {
   const key = k + ':' + tq;
   let v = curveCache.get(key);
   if (v === undefined) {
-    v = (fbm(tq * 0.0022, k * 37.73, 2, 777) - 0.5) * 130;
+    // city streets run almost dead straight; open-world roads wind through the land
+    v = (fbm(tq * 0.0022, k * 37.73, 2, 777) - 0.5) * (CITY ? 12 : 130);
     if (curveCache.size > 60000) curveCache.clear();
     curveCache.set(key, v);
   }
@@ -418,6 +468,12 @@ function nearestRoadInfo(wx, wz) {
 const _s = { h: 0, rd: 0 };
 function terrainSample(wx, wz) {
   const rd = nearestRoad(wx, wz);
+  if (CITY) {
+    // near-flat downtown plate with only gentle undulation, roads sit on grade
+    _s.h = (fbm(wx * 0.004, wz * 0.004, 2, 11) - 0.5) * 3;
+    _s.rd = rd;
+    return _s;
+  }
   const rf = smoothstep(RH + 2, RH + 55, rd);
   let h = (fbm(wx * 0.007, wz * 0.007, 3, 11) - 0.5) * 14;
   const cont = (fbm(wx * 0.0009, wz * 0.0009, 3, 22) - 0.5) * 34;
@@ -442,9 +498,15 @@ function surfaceHeight(wx, wz) {
    Deterministically hashed onto the road network: each 230 m bucket of each
    road has a chance of holding one neon ramp. Physics reads them through
    groundHeight(); meshes are built by the chunk containing the ramp center. */
-const RAMP_SP = 230, RAMP_L = 18, RAMP_W = RW - 3, RAMP_H = 2.6, RAMP_P = 0.3;
-/* symmetric tent profile: 0 at both ends, RAMP_H at the crest — jumpable from either direction */
-const rampProfile = (u) => RAMP_H * (1 - Math.abs(2 * u / RAMP_L - 1));
+const RAMP_SP = 230, RAMP_L = 18, RAMP_W = RW - 3, RAMP_H = 2.6, RAMP_HC = 3.7, RAMP_P = CITY ? 0.42 : 0.3;
+/* two ramp kinds:
+   'tent'  — symmetric wedge, 0 at both ends, launches from either direction
+   'curve' — parabolic quarter-pipe kicker, steep lip → flings the car up and into a flip */
+function rampHeightAt(u, kind) {
+  const t = clamp(u / RAMP_L, 0, 1);
+  if (kind === 'curve') return RAMP_HC * t * t;
+  return RAMP_H * (1 - Math.abs(2 * t - 1));
+}
 function forEachRampNear(wx, wz, cb) {
   const kx = Math.round(wx / RS), ziz = Math.floor(wz / RAMP_SP);
   for (let k = kx - 1; k <= kx + 1; k++) {
@@ -455,7 +517,7 @@ function forEachRampNear(wx, wz, cb) {
       const xc = centerZRoad(k, zc);
       if (Math.abs(zc - centerXRoad(Math.round(zc / RS), xc)) < 55) continue; // keep clear of intersections
       const slope = (roadCurve(k, zc + 4) - roadCurve(k, zc - 4)) / 8;
-      cb(xc, zc, Math.atan2(slope, 1));
+      cb(xc, zc, Math.atan2(slope, 1), ihash(k, zi, 2913) < 0.4 ? 'curve' : 'tent');
     }
   }
   const kz = Math.round(wz / RS), zix = Math.floor(wx / RAMP_SP);
@@ -467,28 +529,45 @@ function forEachRampNear(wx, wz, cb) {
       const zc = centerXRoad(k, xc);
       if (Math.abs(xc - centerZRoad(Math.round(xc / RS), zc)) < 55) continue;
       const slope = (roadCurve(k + 100000, xc + 4) - roadCurve(k + 100000, xc - 4)) / 8;
-      cb(xc, zc, Math.atan2(1, slope));
+      cb(xc, zc, Math.atan2(1, slope), ihash(k + 5000, zi, 2917) < 0.4 ? 'curve' : 'tent');
     }
   }
 }
 function rampAdd(wx, wz) {
   let add = 0;
-  forEachRampNear(wx, wz, (cx, cz, h) => {
+  forEachRampNear(wx, wz, (cx, cz, h, kind) => {
     const dx = Math.sin(h), dz = Math.cos(h);
     const sx = cx - dx * RAMP_L / 2, sz = cz - dz * RAMP_L / 2;
     const u = (wx - sx) * dx + (wz - sz) * dz;
     const v = (wx - sx) * dz - (wz - sz) * dx;
     if (u >= 0 && u <= RAMP_L && Math.abs(v) <= RAMP_W / 2) {
-      const a = rampProfile(u);
+      const a = rampHeightAt(u, kind);
       if (a > add) add = a;
     }
   });
   return add;
 }
+// richer query used once per frame in physics to decide flip launches
+const _ri = { add: 0, kind: null, fx: 0, fz: 0 };
+function rampInfoAt(wx, wz) {
+  _ri.add = 0; _ri.kind = null;
+  forEachRampNear(wx, wz, (cx, cz, h, kind) => {
+    const dx = Math.sin(h), dz = Math.cos(h);
+    const sx = cx - dx * RAMP_L / 2, sz = cz - dz * RAMP_L / 2;
+    const u = (wx - sx) * dx + (wz - sz) * dz;
+    const v = (wx - sx) * dz - (wz - sz) * dx;
+    if (u >= 0 && u <= RAMP_L && Math.abs(v) <= RAMP_W / 2) {
+      const a = rampHeightAt(u, kind);
+      if (a > _ri.add) { _ri.add = a; _ri.kind = kind; _ri.fx = dx; _ri.fz = dz; }
+    }
+  });
+  return _ri;
+}
 function groundHeight(wx, wz) { return surfaceHeight(wx, wz) + rampAdd(wx, wz); }
 
 const _b = { snow: 0, desert: 0, forest: 0 };
 function biomeAt(wx, wz) {
+  if (CITY) { _b.snow = _b.desert = _b.forest = 0; return _b; }
   const b = fbm(wx * 0.0006 + 53, wz * 0.0006 - 71, 3, 55);
   _b.snow = 1 - smoothstep(0.42, 0.47, b);
   _b.desert = smoothstep(0.53, 0.58, b);
@@ -667,11 +746,70 @@ function updateClouds(dt) {
   }
 }
 
+/* ---------------- procedural surface textures ---------------- */
+function noiseTex(draw, rep) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 128;
+  draw(cv.getContext('2d'));
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  if (rep) t.repeat.set(rep, rep);
+  return t;
+}
+// tarmac: mid-grey grain with speckle and a few cracks — multiplies against vertex colors
+const asphaltTex = noiseTex((c) => {
+  c.fillStyle = '#8f8f96'; c.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 5000; i++) {
+    const v = 90 + Math.random() * 90 | 0;
+    c.fillStyle = `rgba(${v},${v},${v + 6},0.5)`;
+    c.fillRect(Math.random() * 128, Math.random() * 128, 1.4, 1.4);
+  }
+  c.strokeStyle = 'rgba(40,40,46,0.55)'; c.lineWidth = 1;
+  for (let i = 0; i < 7; i++) {
+    c.beginPath();
+    let x = Math.random() * 128, y = Math.random() * 128;
+    c.moveTo(x, y);
+    for (let s = 0; s < 5; s++) { x += (Math.random() - 0.5) * 40; y += (Math.random() - 0.5) * 40; c.lineTo(x, y); }
+    c.stroke();
+  }
+});
+// dirt: warm tan clumps with pebbles and darker ruts
+const dirtTex = noiseTex((c) => {
+  c.fillStyle = '#c8a06a'; c.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 2600; i++) {
+    const t = Math.random();
+    c.fillStyle = t < 0.5 ? 'rgba(150,110,70,0.55)' : t < 0.8 ? 'rgba(90,64,40,0.5)' : 'rgba(210,180,140,0.6)';
+    const s = 1 + Math.random() * 2.5;
+    c.fillRect(Math.random() * 128, Math.random() * 128, s, s);
+  }
+});
+const buildingTex = CITY ? noiseTex((c) => {
+  c.fillStyle = '#05060c'; c.fillRect(0, 0, 128, 128);
+  const cols = 8, rows = 8, m = 128 / cols;
+  const lit = ['#ffd08a', '#8fd0ff', '#ff7ad0', '#7affc0'];
+  for (let r = 0; r < rows; r++) for (let cx = 0; cx < cols; cx++) {
+    if (Math.random() < 0.34) {
+      c.fillStyle = lit[Math.random() * lit.length | 0];
+      c.globalAlpha = 0.35 + Math.random() * 0.4;
+      c.fillRect(cx * m + 2.5, r * m + 3, m - 5, m - 6);
+      c.globalAlpha = 1;
+    }
+  }
+}) : null;
+
 /* ---------------- materials & scenery prototypes ---------------- */
 const terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 const sceneryMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
 const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
 const rampMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+const roadAsphaltMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: asphaltTex });
+const roadDirtMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: dirtTex });
+const buildingMat = CITY ? new THREE.MeshStandardMaterial({
+  color: 0x1a1c26, roughness: 0.72, metalness: 0.12,
+  emissive: 0xffffff, emissiveMap: buildingTex, emissiveIntensity: 0.5,
+}) : null;
+function roadIsDirt(k, axisX) { return !CITY && ihash(k, axisX, 5551) < 0.26; }
 
 // all non-indexed so mergeGeometries can combine them freely
 const deindex = (g) => (g.index ? g.toNonIndexed() : g);
@@ -738,8 +876,17 @@ function buildTerrainGeo(ci, cj) {
       nrm[vi * 3] = nx / nl; nrm[vi * 3 + 1] = ny / nl; nrm[vi * 3 + 2] = nz / nl;
       // color
       const slope = Math.max(Math.abs(hs[mi - 1] - hs[mi + 1]), Math.abs(hs[mi - m] - hs[mi + m])) / (2 * step);
-      const bio = biomeAt(wx, wz);
       const det = vnoise(wx * 0.08, wz * 0.08, 88);
+      if (CITY) {
+        // dark concrete plaza, paler sidewalk ring just off the road
+        let r = lerp(0.13, 0.17, det), g = lerp(0.13, 0.17, det), b = lerp(0.15, 0.19, det);
+        const walk = smoothstep(RH + 8, RH + 2, rds[mi]) * (1 - smoothstep(RH + 1.5, RH - 0.5, rds[mi]));
+        r = lerp(r, 0.42, walk); g = lerp(g, 0.43, walk); b = lerp(b, 0.46, walk);
+        col[vi * 3] = r; col[vi * 3 + 1] = g; col[vi * 3 + 2] = b;
+        vi++;
+        continue;
+      }
+      const bio = biomeAt(wx, wz);
       let r = lerp(0.24, 0.42, det), g = lerp(0.52, 0.66, det), b = 0.22; // grass
       // desert
       r = lerp(r, lerp(0.78, 0.86, det), bio.desert);
@@ -782,21 +929,28 @@ function buildTerrainGeo(ci, cj) {
   return geo;
 }
 
-/* ---------------- road ribbon geometry ---------------- */
+/* ---------------- road ribbon geometry ----------------
+   Emits two geometries per chunk — asphalt roads and dirt roads — each with
+   planar UVs so a tiling grain/gravel texture rides on top of the vertex colors. */
 function buildRoadGeo(ci, cj) {
   const wx0 = ci * CH, wz0 = cj * CH;
-  const pos = [], col = [], idx = [];
-  function quad(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, r, g, b) {
-    const base = pos.length / 3;
-    pos.push(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz);
-    for (let i = 0; i < 4; i++) col.push(r, g, b);
-    idx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+  const asph = { pos: [], col: [], uv: [], idx: [] };
+  const dirt = { pos: [], col: [], uv: [], idx: [] };
+  function quad(bk, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, r, g, b) {
+    const base = bk.pos.length / 3;
+    bk.pos.push(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz);
+    for (let i = 0; i < 4; i++) bk.col.push(r, g, b);
+    for (const [x, z] of [[ax, az], [bx, bz], [cx, cz], [dx, dz]]) bk.uv.push((x + wx0) / 6, (z + wz0) / 6);
+    bk.idx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
   }
   const STEP = 5, ROWS = CH / STEP;
-  const ASPH = [0.15, 0.15, 0.18], EDGE = [0.75, 0.78, 0.85], DASH = [1.35, 0.98, 0.16];
+  const ASPH = [0.17, 0.17, 0.20], EDGE = [0.72, 0.75, 0.82], DASH = [1.35, 0.98, 0.16];
+  const DIRT = [0.5, 0.4, 0.28], RUT = [0.34, 0.26, 0.17];
 
   // Z-roads (run along z)
   for (let k = Math.floor((wx0 - 170) / RS); k <= Math.ceil((wx0 + CH + 170) / RS); k++) {
+    const isDirt = roadIsDirt(k, 0), bk = isDirt ? dirt : asph;
+    const BASE = isDirt ? DIRT : ASPH, EDG = isDirt ? RUT : EDGE;
     for (let j = 0; j < ROWS; j++) {
       const z1 = wz0 + j * STEP, z2 = z1 + STEP;
       const cx1 = centerZRoad(k, z1);
@@ -805,18 +959,25 @@ function buildRoadGeo(ci, cj) {
       const hL1 = terrainHeight(cx1 - RH, z1) + 0.12, hR1 = terrainHeight(cx1 + RH, z1) + 0.12;
       const hL2 = terrainHeight(cx2 - RH, z2) + 0.12, hR2 = terrainHeight(cx2 + RH, z2) + 0.12;
       const lx1 = cx1 - wx0, lx2 = cx2 - wx0, lz1 = z1 - wz0, lz2 = z2 - wz0;
-      quad(lx1 - RH, hL1, lz1, lx1 + RH, hR1, lz1, lx2 - RH, hL2, lz2, lx2 + RH, hR2, lz2, ...ASPH);
-      quad(lx1 - RH + 0.15, hL1 + 0.04, lz1, lx1 - RH + 0.7, hL1 + 0.04, lz1, lx2 - RH + 0.15, hL2 + 0.04, lz2, lx2 - RH + 0.7, hL2 + 0.04, lz2, ...EDGE);
-      quad(lx1 + RH - 0.7, hR1 + 0.04, lz1, lx1 + RH - 0.15, hR1 + 0.04, lz1, lx2 + RH - 0.7, hR2 + 0.04, lz2, lx2 + RH - 0.15, hR2 + 0.04, lz2, ...EDGE);
-      if (j % 2 === 0) {
+      quad(bk, lx1 - RH, hL1, lz1, lx1 + RH, hR1, lz1, lx2 - RH, hL2, lz2, lx2 + RH, hR2, lz2, ...BASE);
+      quad(bk, lx1 - RH + 0.15, hL1 + 0.04, lz1, lx1 - RH + 0.7, hL1 + 0.04, lz1, lx2 - RH + 0.15, hL2 + 0.04, lz2, lx2 - RH + 0.7, hL2 + 0.04, lz2, ...EDG);
+      quad(bk, lx1 + RH - 0.7, hR1 + 0.04, lz1, lx1 + RH - 0.15, hR1 + 0.04, lz1, lx2 + RH - 0.7, hR2 + 0.04, lz2, lx2 + RH - 0.15, hR2 + 0.04, lz2, ...EDG);
+      if (isDirt) {
+        // two darker wheel ruts instead of painted markings
+        for (const off of [-1.9, 1.9]) {
+          quad(bk, lx1 + off - 0.35, hL1 + 0.03, lz1, lx1 + off + 0.35, hL1 + 0.03, lz1, lx2 + off - 0.35, hL2 + 0.03, lz2, lx2 + off + 0.35, hL2 + 0.03, lz2, ...RUT);
+        }
+      } else if (j % 2 === 0) {
         const hc1 = (hL1 + hR1) / 2 + 0.04, zd = z1 + 3.4, cxd = centerZRoad(k, zd);
         const hc2 = (terrainHeight(cxd - RH, zd) + terrainHeight(cxd + RH, zd)) / 2 + 0.16;
-        quad(lx1 - 0.3, hc1, lz1, lx1 + 0.3, hc1, lz1, cxd - wx0 - 0.3, hc2, zd - wz0, cxd - wx0 + 0.3, hc2, zd - wz0, ...DASH);
+        quad(bk, lx1 - 0.3, hc1, lz1, lx1 + 0.3, hc1, lz1, cxd - wx0 - 0.3, hc2, zd - wz0, cxd - wx0 + 0.3, hc2, zd - wz0, ...DASH);
       }
     }
   }
   // X-roads (run along x) — drawn slightly higher so intersections layer cleanly
   for (let k = Math.floor((wz0 - 170) / RS); k <= Math.ceil((wz0 + CH + 170) / RS); k++) {
+    const isDirt = roadIsDirt(k, 1), bk = isDirt ? dirt : asph;
+    const BASE = isDirt ? DIRT : ASPH, EDG = isDirt ? RUT : EDGE;
     for (let j = 0; j < ROWS; j++) {
       const x1 = wx0 + j * STEP, x2 = x1 + STEP;
       const cz1 = centerXRoad(k, x1);
@@ -825,25 +986,33 @@ function buildRoadGeo(ci, cj) {
       const hL1 = terrainHeight(x1, cz1 - RH) + 0.18, hR1 = terrainHeight(x1, cz1 + RH) + 0.18;
       const hL2 = terrainHeight(x2, cz2 - RH) + 0.18, hR2 = terrainHeight(x2, cz2 + RH) + 0.18;
       const lz1 = cz1 - wz0, lz2 = cz2 - wz0, lx1 = x1 - wx0, lx2 = x2 - wx0;
-      quad(lx1, hL1, lz1 - RH, lx1, hR1, lz1 + RH, lx2, hL2, lz2 - RH, lx2, hR2, lz2 + RH, ...ASPH);
-      quad(lx1, hL1 + 0.04, lz1 - RH + 0.15, lx1, hL1 + 0.04, lz1 - RH + 0.7, lx2, hL2 + 0.04, lz2 - RH + 0.15, lx2, hL2 + 0.04, lz2 - RH + 0.7, ...EDGE);
-      quad(lx1, hR1 + 0.04, lz1 + RH - 0.7, lx1, hR1 + 0.04, lz1 + RH - 0.15, lx2, hR2 + 0.04, lz2 + RH - 0.7, lx2, hR2 + 0.04, lz2 + RH - 0.15, ...EDGE);
-      if (j % 2 === 0) {
+      quad(bk, lx1, hL1, lz1 - RH, lx1, hR1, lz1 + RH, lx2, hL2, lz2 - RH, lx2, hR2, lz2 + RH, ...BASE);
+      quad(bk, lx1, hL1 + 0.04, lz1 - RH + 0.15, lx1, hL1 + 0.04, lz1 - RH + 0.7, lx2, hL2 + 0.04, lz2 - RH + 0.15, lx2, hL2 + 0.04, lz2 - RH + 0.7, ...EDG);
+      quad(bk, lx1, hR1 + 0.04, lz1 + RH - 0.7, lx1, hR1 + 0.04, lz1 + RH - 0.15, lx2, hR2 + 0.04, lz2 + RH - 0.7, lx2, hR2 + 0.04, lz2 + RH - 0.15, ...EDG);
+      if (isDirt) {
+        for (const off of [-1.9, 1.9]) {
+          quad(bk, lx1, hL1 + 0.03, lz1 + off - 0.35, lx1, hL1 + 0.03, lz1 + off + 0.35, lx2, hL2 + 0.03, lz2 + off - 0.35, lx2, hL2 + 0.03, lz2 + off + 0.35, ...RUT);
+        }
+      } else if (j % 2 === 0) {
         const hc1 = (hL1 + hR1) / 2 + 0.04, xd = x1 + 3.4, czd = centerXRoad(k, xd);
         const hc2 = (terrainHeight(xd, czd - RH) + terrainHeight(xd, czd + RH)) / 2 + 0.22;
-        quad(lx1, hc1, lz1 - 0.3, lx1, hc1, lz1 + 0.3, xd - wx0, hc2, czd - wz0 - 0.3, xd - wx0, hc2, czd - wz0 + 0.3, ...DASH);
+        quad(bk, lx1, hc1, lz1 - 0.3, lx1, hc1, lz1 + 0.3, xd - wx0, hc2, czd - wz0 - 0.3, xd - wx0, hc2, czd - wz0 + 0.3, ...DASH);
       }
     }
   }
-  if (pos.length === 0) return null;
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  const nrm = new Float32Array(pos.length);
-  for (let i = 0; i < nrm.length; i += 3) { nrm[i + 1] = 1; }
-  geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
-  geo.setIndex(idx);
-  return geo;
+  const finalize = (bk) => {
+    if (bk.pos.length === 0) return null;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(bk.pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(bk.col, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(bk.uv, 2));
+    const nrm = new Float32Array(bk.pos.length);
+    for (let i = 0; i < nrm.length; i += 3) nrm[i + 1] = 1;
+    geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+    geo.setIndex(bk.idx);
+    return geo;
+  };
+  return { asphalt: finalize(asph), dirt: finalize(dirt) };
 }
 
 /* ---------------- ramp geometry per chunk ---------------- */
@@ -856,7 +1025,7 @@ function buildRampGeo(ci, cj) {
     for (let i = 0; i < 4; i++) col.push(r, g, b);
     idx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
   }
-  forEachRampNear(wx0 + CH / 2, wz0 + CH / 2, (cx, cz, h) => {
+  forEachRampNear(wx0 + CH / 2, wz0 + CH / 2, (cx, cz, h, kind) => {
     if (Math.floor(cx / CH) !== ci || Math.floor(cz / CH) !== cj) return; // owner chunk builds it
     const dx = Math.sin(h), dz = Math.cos(h);
     const px = dz, pz = -dx; // lateral
@@ -868,28 +1037,36 @@ function buildRampGeo(ci, cj) {
     const hEL = surfaceHeight(ex - px * hw, ez - pz * hw) + 0.05;
     const hER = surfaceHeight(ex + px * hw, ez + pz * hw) + 0.05;
     const P = (u, v) => [sx + dx * u + px * v - wx0, sz + dz * u + pz * v - wz0];
-    const Y = (u, v) => {
+    const base = (u, v) => {
       const t = u / RAMP_L, s = (v + hw) / (2 * hw);
-      return lerp(lerp(hSL, hSR, s), lerp(hEL, hER, s), t) + rampProfile(u);
+      return lerp(lerp(hSL, hSR, s), lerp(hEL, hER, s), t);
     };
+    const Y = (u, v) => base(u, v) + rampHeightAt(u, kind);
     const strip = (u1, u2, v1, v2, dy, r, g, b) => {
       const [aX, aZ] = P(u1, v1), [bX, bZ] = P(u1, v2), [cX, cZ] = P(u2, v1), [dX, dZ] = P(u2, v2);
       quad(aX, Y(u1, v1) + dy, aZ, bX, Y(u1, v2) + dy, bZ, cX, Y(u2, v1) + dy, cZ, dX, Y(u2, v2) + dy, dZ, r, g, b);
     };
-    // both slopes of the tent: deck, neon rails, side skirts
-    const M = RAMP_L / 2;
-    for (const [u1, u2] of [[0, M], [M, RAMP_L]]) {
+    const railR = kind === 'curve' ? 2.3 : 2.0, railG = kind === 'curve' ? 0.3 : 2.0, railB = 2.3;
+    // deck, neon rails, side skirts — subdivided so the curved kicker reads smooth
+    const N = kind === 'curve' ? 8 : 2;
+    for (let s = 0; s < N; s++) {
+      const u1 = s / N * RAMP_L, u2 = (s + 1) / N * RAMP_L;
       strip(u1, u2, -hw, hw, 0, 0.10, 0.10, 0.15);
       for (const sgn of [-1, 1]) {
-        strip(u1, u2, sgn * hw, sgn * (hw - 0.45), 0.06, 0.25, 2.0, 2.3);
+        strip(u1, u2, sgn * hw, sgn * (hw - 0.45), 0.06, railR * 0.11, railG, railB);
         const [i1X, i1Z] = P(u1, sgn * hw), [i2X, i2Z] = P(u2, sgn * hw);
         quad(i1X, Y(u1, sgn * hw), i1Z, i2X, Y(u2, sgn * hw), i2Z,
-             i1X, Y(u1, sgn * hw) - 3, i1Z, i2X, Y(u2, sgn * hw) - 3, i2Z, 0.05, 0.05, 0.09);
+             i1X, base(u1, sgn * hw) - 1, i1Z, i2X, base(u2, sgn * hw) - 1, i2Z, 0.05, 0.05, 0.09);
       }
     }
-    // orange chevrons on both approach faces
-    for (const u of [3.5, 6.5, RAMP_L - 6.5, RAMP_L - 3.5]) {
-      strip(u - 0.45, u + 0.45, -hw * 0.7, hw * 0.7, 0.07, 1.8, 1.05, 0.12);
+    // orange chevrons up the deck
+    const chevs = kind === 'curve' ? [4, 8, 12, 15.5] : [3.5, 6.5, RAMP_L - 6.5, RAMP_L - 3.5];
+    for (const u of chevs) strip(u - 0.45, u + 0.45, -hw * 0.7, hw * 0.7, 0.07, 1.8, 1.05, 0.12);
+    // cap the tall lip of a kicker so it reads solid
+    if (kind === 'curve') {
+      const [l1X, l1Z] = P(RAMP_L, -hw), [l2X, l2Z] = P(RAMP_L, hw);
+      quad(l1X, Y(RAMP_L, -hw), l1Z, l2X, Y(RAMP_L, hw), l2Z,
+           l1X, base(RAMP_L, -hw) - 1, l1Z, l2X, base(RAMP_L, hw) - 1, l2Z, 0.07, 0.07, 0.12);
     }
   });
   if (pos.length === 0) return null;
@@ -900,8 +1077,40 @@ function buildRampGeo(ci, cj) {
   return geo;
 }
 
+/* ---------------- city blocks per chunk ----------------
+   Buildings on a ~17 m lattice, skipping cells the road grid runs through.
+   UVs are scaled per building so the window texture tiles by floors/bays. */
+function buildCity(ci, cj, obstacles) {
+  const wx0 = ci * CH, wz0 = cj * CH;
+  const boxes = [];
+  const rng = mulberry32((Math.imul(ci, 73856093) ^ Math.imul(cj, 19349663) ^ SEED) | 0);
+  const CELL = 17, N = Math.round(CH / CELL);
+  for (let gz = 0; gz < N; gz++) {
+    for (let gx = 0; gx < N; gx++) {
+      const wx = wx0 + (gx + 0.5) * CELL + (rng() - 0.5) * 3;
+      const wz = wz0 + (gz + 0.5) * CELL + (rng() - 0.5) * 3;
+      const w = CELL * (0.5 + rng() * 0.32), d = CELL * (0.5 + rng() * 0.32);
+      // keep buildings off the streets and their sidewalks
+      if (nearestRoad(wx, wz) < RH + Math.max(w, d) * 0.5 + 3.5) continue;
+      const tall = rng() < 0.18;
+      const h = tall ? 34 + rng() * 46 : 9 + rng() * 22;
+      const gh = surfaceHeight(wx, wz);
+      const box = new THREE.BoxGeometry(w, h, d);
+      // scale UVs to bays × floors so windows tile at a human scale
+      const uv = box.attributes.uv;
+      const cols = Math.max(1, Math.round(w / 3.6)), rows = Math.max(1, Math.round(h / 3.6));
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * cols, uv.getY(i) * rows);
+      box.translate(wx - wx0, gh + h / 2, wz - wz0);
+      boxes.push(box);
+      obstacles.push({ x: wx, z: wz, r: Math.min(w, d) * 0.5, h: h, baseY: gh });
+    }
+  }
+  return boxes.length ? mergeGeometries(boxes, false) : null;
+}
+
 /* ---------------- scenery per chunk ---------------- */
 function buildScenery(ci, cj, obstacles) {
+  if (CITY) return { scenery: null, glow: null, buildings: buildCity(ci, cj, obstacles) };
   const wx0 = ci * CH, wz0 = cj * CH;
   const parts = [], glowParts = [];
   const rng = mulberry32((Math.imul(ci, 73856093) ^ Math.imul(cj, 19349663) ^ SEED) | 0);
@@ -960,6 +1169,7 @@ function buildScenery(ci, cj, obstacles) {
   return {
     scenery: parts.length ? mergeGeometries(parts, false) : null,
     glow: glowParts.length ? mergeGeometries(glowParts, false) : null,
+    buildings: null,
   };
 }
 
@@ -976,19 +1186,30 @@ function createChunk(ci, cj) {
   tMesh.castShadow = true;
   meshes.push(tMesh);
   const rGeo = buildRoadGeo(ci, cj);
-  if (rGeo) {
-    const rMesh = new THREE.Mesh(rGeo, terrainMat);
+  if (rGeo.asphalt) {
+    const rMesh = new THREE.Mesh(rGeo.asphalt, roadAsphaltMat);
     rMesh.receiveShadow = true;
     meshes.push(rMesh);
   }
+  if (rGeo.dirt) {
+    const dMesh = new THREE.Mesh(rGeo.dirt, roadDirtMat);
+    dMesh.receiveShadow = true;
+    meshes.push(dMesh);
+  }
   const rampGeo = buildRampGeo(ci, cj);
   if (rampGeo) meshes.push(new THREE.Mesh(rampGeo, rampMat));
-  const { scenery, glow } = buildScenery(ci, cj, obstacles);
+  const { scenery, glow, buildings } = buildScenery(ci, cj, obstacles);
   if (scenery) {
     const sMesh = new THREE.Mesh(scenery, sceneryMat);
     sMesh.castShadow = true;
     sMesh.receiveShadow = true;
     meshes.push(sMesh);
+  }
+  if (buildings) {
+    const bMesh = new THREE.Mesh(buildings, buildingMat);
+    bMesh.castShadow = true;
+    bMesh.receiveShadow = true;
+    meshes.push(bMesh);
   }
   if (glow) meshes.push(new THREE.Mesh(glow, glowMat));
   for (const msh of meshes) {
@@ -1126,9 +1347,88 @@ function buildCar() {
     group.add(g);
   }
   scene.add(group);
-  return { group, wheels, frontPivots, flames, headlights, under, tailMat, flameMat, hlGlowMat };
+  return { group, wheels, frontPivots, flames, headlights, under, tailMat, flameMat, hlGlowMat, wheelR: 0.42, isBike: false };
 }
-const car = buildCar();
+
+/* ---------------- the bike ---------------- */
+function buildBike() {
+  const group = new THREE.Group();
+  group.rotation.order = 'YXZ';
+  const bodyMat = new THREE.MeshPhysicalMaterial({ color: 0x00e0ff, roughness: 0.3, metalness: 0.6, clearcoat: 1, clearcoatRoughness: 0.2 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x101018, roughness: 0.6, metalness: 0.3 });
+  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x15151a, roughness: 0.9 });
+  const riderMat = new THREE.MeshStandardMaterial({ color: 0x191922, roughness: 0.7 });
+  const rimMat = new THREE.MeshBasicMaterial({ color: 0xff2d78 });
+  rimMat.color.multiplyScalar(2.2);
+  const R = 0.5;
+
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.4, 2.0), bodyMat);
+  frame.position.set(0, 0.72, 0); frame.castShadow = true; group.add(frame);
+  const tank = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.34, 0.9), bodyMat);
+  tank.position.set(0, 0.95, 0.35); tank.castShadow = true; group.add(tank);
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.18, 1.0), darkMat);
+  seat.position.set(0, 0.92, -0.55); seat.castShadow = true; group.add(seat);
+  const engine = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.7), darkMat);
+  engine.position.set(0, 0.55, 0.05); group.add(engine);
+  for (const sx of [-0.2, 0.2]) {
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.06, 1.6), rimMat);
+    strip.position.set(sx, 0.62, 0); group.add(strip);
+  }
+  // rider
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.4), riderMat);
+  torso.position.set(0, 1.42, -0.35); torso.rotation.x = 0.32; torso.castShadow = true; group.add(torso);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.36, 0.34), bodyMat);
+  head.position.set(0, 1.86, -0.05); head.castShadow = true; group.add(head);
+  for (const sx of [-0.32, 0.32]) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.52, 0.14), riderMat);
+    arm.position.set(sx, 1.4, 0.15); arm.rotation.x = 1.0; group.add(arm);
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.6, 0.16), riderMat);
+    leg.position.set(sx, 0.82, -0.2); group.add(leg);
+  }
+  // lights
+  const headMat = new THREE.MeshBasicMaterial({ color: 0xfff6c8 });
+  headMat.color.multiplyScalar(1.7);
+  const tailMat = new THREE.MeshBasicMaterial({ color: 0x660b1e });
+  const hl = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.12), headMat); hl.position.set(0, 0.95, 1.15); group.add(hl);
+  const tl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 0.06), tailMat); tl.position.set(0, 0.95, -1.15); group.add(tl);
+  // exhaust flames
+  const flameMat = new THREE.MeshBasicMaterial({ color: 0x66ccff, transparent: true, opacity: 0.9 });
+  flameMat.color.multiplyScalar(2.4);
+  const flames = [];
+  for (const sx of [-0.25, 0.25]) {
+    const f = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.8, 6), flameMat);
+    f.rotation.x = -Math.PI / 2; f.position.set(sx, 0.5, -1.2); f.visible = false;
+    group.add(f); flames.push(f);
+  }
+  // wheels — rear fixed, front on a steering fork pivot
+  const wheelGeo = new THREE.CylinderGeometry(R, R, 0.22, 16); wheelGeo.rotateZ(Math.PI / 2);
+  const rimGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.24, 8); rimGeo.rotateZ(Math.PI / 2);
+  const wheels = [], frontPivots = [];
+  {
+    const w = new THREE.Mesh(wheelGeo, wheelMat); w.castShadow = true;
+    w.add(new THREE.Mesh(rimGeo, rimMat)); w.position.set(0, R, -1.1);
+    group.add(w); wheels.push(w);
+  }
+  {
+    const pivot = new THREE.Group(); pivot.position.set(0, R, 1.1);
+    const w = new THREE.Mesh(wheelGeo, wheelMat); w.castShadow = true;
+    w.add(new THREE.Mesh(rimGeo, rimMat)); pivot.add(w);
+    const fork = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.8, 0.1), darkMat);
+    fork.position.set(0, 0.4, 0); pivot.add(fork);
+    group.add(pivot); wheels.push(w); frontPivots.push(pivot);
+  }
+  const headlights = [];
+  const sp = new THREE.SpotLight(0xcfe8ff, 0, 95, 0.5, 0.45, 1.2);
+  sp.position.set(0, 1.0, 1.2); sp.target.position.set(0, -1.5, 28);
+  group.add(sp); group.add(sp.target); headlights.push(sp);
+  const under = new THREE.PointLight(0xff2d78, 0, 9, 1.6); under.position.set(0, 0.3, 0); group.add(under);
+  const hlGlowMat = new THREE.SpriteMaterial({ map: softGlowTex, color: 0xffe9b0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const gg = new THREE.Sprite(hlGlowMat); gg.scale.set(1.0, 1.0, 1); gg.position.set(0, 0.95, 1.25); group.add(gg);
+  scene.add(group);
+  return { group, wheels, frontPivots, flames, headlights, under, tailMat, flameMat, hlGlowMat, wheelR: R, isBike: true };
+}
+const car = VEHICLE === 'bike' ? buildBike() : buildCar();
+const IS_BIKE = car.isBike;
 
 /* ---------------- particles ---------------- */
 class Particles {
@@ -1549,6 +1849,7 @@ const state = {
   steerVis: 0,
   combo: 1, comboTimer: 0,
   lastGroundH: 0, groundVy: 0,
+  pitchVel: 0, rollVel: 0, spinP: 0, spinR: 0, freeAir: false,
 };
 document.getElementById('best').textContent = 'BEST ' + state.best;
 
@@ -1712,6 +2013,7 @@ function updateDayNight(dt) {
   car.under.intensity = nightT * 22;
   car.hlGlowMat.opacity = nightT * 0.55;
   bloomPass.strength = 0.2 + nightT * 0.32;
+  if (buildingMat) buildingMat.emissiveIntensity = lerp(0.3, 1.25, nightT);
   const braking = keys['KeyS'] || keys['ArrowDown'];
   car.tailMat.color.setHex(braking ? 0xff2038 : (nightT > 0.3 ? 0xcc1830 : 0x660b1e));
   if (braking || nightT > 0.3) car.tailMat.color.multiplyScalar(2.2);
@@ -1736,6 +2038,7 @@ function physics(dt) {
   const roadness = 1 - smoothstep(RH - 1, RH + 9, s.rd);
   const bio = biomeAt(wx, wz);
   const inWater = s.h < WATER + 0.15;
+  const ramp = rampInfoAt(wx, wz);   // dominant ramp under the car this frame (for flip launches)
 
   // decompose velocity
   let vf = state.vel.dot(fwd);
@@ -1747,7 +2050,8 @@ function physics(dt) {
   const brake = (keys['KeyS'] || keys['ArrowDown']) ? 1 : 0;
   const steer = ((keys['KeyA'] || keys['ArrowLeft']) ? -1 : 0) + ((keys['KeyD'] || keys['ArrowRight']) ? 1 : 0);
   const handbrake = keys['Space'] ? 1 : 0;
-  state.nitroActive = !!((keys['ShiftLeft'] || keys['ShiftRight']) && state.nitro > 0 && throttle > 0 && state.grounded);
+  // nitro now fires in the air too (throttle not required while airborne)
+  state.nitroActive = !!((keys['ShiftLeft'] || keys['ShiftRight']) && state.nitro > 0 && (throttle > 0 || !state.grounded));
   if (state.nitroActive) state.nitro = Math.max(0, state.nitro - 30 * dt);
 
   if (state.grounded) {
@@ -1786,14 +2090,23 @@ function physics(dt) {
     const tPitch = -Math.atan2(hF - hB, 3.8);
     const tRoll = Math.atan2(hR - hL, 2.0);
     const k = 1 - Math.exp(-9 * dt);
+    // bikes lean hard into a corner; cars barely roll
+    const leanK = IS_BIKE ? 0.55 : 0.09, leanSpeed = IS_BIKE ? 16 : 40;
     state.pitch += (tPitch - throttle * 0.03 + brake * 0.04 - state.pitch) * k;
-    state.roll += (tRoll - steer * clamp(speed / 40, 0, 1) * 0.09 - state.roll) * k;
+    state.roll += (tRoll - steer * clamp(speed / leanSpeed, 0, 1) * leanK - state.roll) * k;
   } else {
-    // airborne: small steer authority, no grip
-    state.heading -= ((keys['KeyA'] || keys['ArrowLeft']) ? -1 : (keys['KeyD'] || keys['ArrowRight']) ? 1 : 0) * 0.5 * dt;
-    const k = 1 - Math.exp(-2.5 * dt);
-    state.pitch += (0.12 - state.pitch) * k;
-    state.roll += (0 - state.roll) * k;
+    // airborne: free rotation for flips (W/S) and barrel rolls (A/D)
+    const pitchIn = (keys['KeyW'] || keys['ArrowUp']) ? 1 : (keys['KeyS'] || keys['ArrowDown']) ? -1 : 0;
+    const rollIn = (keys['KeyD'] || keys['ArrowRight']) ? 1 : (keys['KeyA'] || keys['ArrowLeft']) ? -1 : 0;
+    const auth = state.nitroActive ? 1.7 : 1.0;   // nitro lets you spin faster
+    state.pitchVel += pitchIn * 5.0 * auth * dt;
+    state.rollVel += rollIn * 6.0 * auth * dt;
+    state.pitchVel *= (1 - 0.25 * dt);
+    state.rollVel *= (1 - 0.25 * dt);
+    state.pitch += state.pitchVel * dt;
+    state.roll += state.rollVel * dt;
+    state.spinP += state.pitchVel * dt;
+    state.spinR += state.rollVel * dt;
   }
 
   // recompose & integrate
@@ -1802,6 +2115,13 @@ function physics(dt) {
   state.vel.copy(fwd).multiplyScalar(vf).addScaledVector(right, vr);
   state.pos.x += state.vel.x * dt;
   state.pos.z += state.vel.z * dt;
+
+  // air-nitro: forward thrust + a little lift for longer jumps
+  if (state.nitroActive && !state.grounded) {
+    state.vel.x += fwd.x * 24 * dt;
+    state.vel.z += fwd.z * 24 * dt;
+    state.vy += 6 * dt;
+  }
 
   // vertical
   state.vy -= 16 * dt;
@@ -1816,7 +2136,32 @@ function physics(dt) {
           (Math.random() - 0.5) * 7, 2 + Math.random() * 3, (Math.random() - 0.5) * 7, 0.9, 0.62, 0.56, 0.46);
       }
     }
-    if (!state.grounded && state.airTime > 0.55) {
+    // flips & barrel rolls scored on landing (takes precedence over the air popup)
+    let landedTrick = false;
+    if (state.freeAir) {
+      const flips = Math.floor(Math.abs(state.spinP) / TAU + 0.12);
+      const rolls = Math.floor(Math.abs(state.spinR) / TAU + 0.12);
+      if (flips + rolls > 0) {
+        landedTrick = true;
+        const resid = Math.abs(wrapPi(state.pitch)) + Math.abs(wrapPi(state.roll));
+        if (resid < 1.5) {
+          const pts = comboPoints((flips + rolls) * 250);
+          addScore(pts);
+          const lbl = [flips ? flips + ' FLIP' + (flips > 1 ? 'S' : '') : '', rolls ? rolls + ' ROLL' + (rolls > 1 ? 'S' : '') : '']
+            .filter(Boolean).join(' + ');
+          showPopup(lbl + ' +' + pts, '#ffd166');
+          bumpCombo();
+        } else {
+          showPopup('WIPEOUT!', '#ff5566');
+          state.shake = 0.7; audio.thud();
+          breakCombo(true);
+        }
+      }
+      state.freeAir = false;
+      state.spinP = 0; state.spinR = 0; state.pitchVel = 0; state.rollVel = 0;
+      state.pitch = 0; state.roll = 0;
+    }
+    if (!state.grounded && state.airTime > 0.55 && !landedTrick) {
       const pts = comboPoints(Math.round(state.airTime * 130));
       addScore(pts);
       showPopup('AIR +' + pts, '#9dffb0');
@@ -1832,7 +2177,14 @@ function physics(dt) {
   } else {
     const wasGrounded = state.grounded;
     state.grounded = state.pos.y - newGroundH < 0.35;
-    if (wasGrounded && !state.grounded && state.groundVy > 2) state.vy = Math.max(state.vy, state.groundVy);
+    if (wasGrounded && !state.grounded) {
+      // just launched — carry the ramp's upward velocity and open a trick window
+      if (state.groundVy > 2) state.vy = Math.max(state.vy, state.groundVy);
+      state.freeAir = true;
+      state.spinP = 0; state.spinR = 0; state.pitchVel = 0; state.rollVel = 0;
+      // a curved kicker throws you into an automatic backflip, scaled by speed
+      if (ramp.kind === 'curve' && state.groundVy > 3) state.pitchVel = -(2.2 + speed * 0.045);
+    }
     if (!state.grounded) state.airTime += dt;
   }
 
@@ -1891,6 +2243,7 @@ function physics(dt) {
       const c = chunks.get(chunkKey(cci + di, ccj + dj));
       if (!c) continue;
       for (const ob of c.obstacles) {
+        if (ob.h && state.pos.y > ob.baseY + ob.h + 0.5) continue; // cleared the rooftop
         const dx = (state.pos.x + off.x) - ob.x;
         const dz = (state.pos.z + off.z) - ob.z;
         const rr = ob.r + 1.05;
@@ -1983,7 +2336,7 @@ function physics(dt) {
   // wheel visuals
   state.steerVis += ((-steer * 0.42) - state.steerVis) * (1 - Math.exp(-12 * dt));
   for (const p of car.frontPivots) p.rotation.y = state.steerVis;
-  for (const w of car.wheels) w.rotation.x += vf / 0.42 * dt;
+  for (const w of car.wheels) w.rotation.x += vf / car.wheelR * dt;
 
   // place car
   car.group.position.copy(state.pos);
@@ -2070,12 +2423,14 @@ function updateHUD(dt) {
     const wx = state.pos.x + off.x, wz = state.pos.z + off.z;
     const s = terrainSample(wx, wz);
     const bio = biomeAt(wx, wz);
-    let label = 'MEADOWS';
-    if (s.h < WATER + 0.2) label = 'LAKE CROSSING';
+    let label;
+    if (CITY) label = s.rd < RH + 3 ? 'CITY STREET' : 'DOWNTOWN';
+    else if (s.h < WATER + 0.2) label = 'LAKE CROSSING';
     else if (s.rd < RH + 2) label = 'HIGHWAY';
     else if (bio.snow > 0.5) label = 'SNOWFIELDS';
     else if (bio.desert > 0.5) label = 'CRIMSON DUNES';
     else if (bio.forest > 0.45) label = 'DEEP FOREST';
+    else label = 'MEADOWS';
     if (hud.biome.textContent !== label) hud.biome.textContent = label;
   }
 }
