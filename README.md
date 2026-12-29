@@ -30,8 +30,9 @@ Pick from the title screen (or via URL):
 
 - **Infinite terrain**, streamed in chunks around you, with a floating-origin
   system so precision never degrades no matter how far you drive.
-- **A winding highway network** — noise-bent roads with dashed center lines and
-  edge markings, flattened into the landscape, crossing lakes on causeways and
+- **A winding highway network** — noise-bent roads with worn lane paint, tyre
+  tracks, tar repairs, gravel shoulders, guardrails and marked junctions (kerbs,
+  crosswalks and street lamps downtown), flattened into the landscape, crossing lakes on causeways and
   threading mountain passes.
 - **Three biomes** that blend into each other: green meadows and deep forest,
   crimson dunes with saguaros, and snowfields with pines, falling snow, and
@@ -119,6 +120,16 @@ add `?seed=12345` to the URL to revisit or share a world.
 | `?time=0.5` | start time: 0 sunrise, 0.25 noon, 0.5 sunset, 0.75 midnight |
 
 Resolution drops automatically if the GPU cannot keep up.
+
+## Models
+
+The car and the vegetation are modelled by Python scripts in Blender. Each script
+writes a `.glb` to `assets/` and embeds it in `index.html`, so the game stays one file:
+
+```sh
+blender -b --factory-startup -P tools/build_car.py
+blender -b --factory-startup -P tools/build_trees.py
+```
 
 ## Tech
 
