@@ -98,3 +98,40 @@ Commit range: 4aa098b..6b9e4c1
    the world, run at most two test pages at a time, take timings alone, and
    have a person drive it before calling the feel done. Still open: a real
    phone, a gamepad, manual tricks, and a modelled bike and rider.
+
+## 2026-12-29: Menu, bike, rocks and city
+
+Commit range: 16a43e9..02b7016
+
+1. What was supposed to happen?
+   Fix the menu, remove the shiny collectables so the player can just drive,
+   and replace the block bike. Then fix the weak spots left over: bike smoke,
+   page size, rocks and buildings.
+
+2. What actually happened?
+   One menu now covers start and pause. Orbs, checkpoints and glowing ice
+   crystals are gone, and nitro recharges by itself. The bike and rider, six
+   rocks and ten buildings were modelled in Blender. The page file went from
+   3.2 MB in the first bike build to 1.2 MB, about 0.8 MB to download. Menu,
+   driving, crash and jump tests passed, and the 4,485 plants and rocks measured
+   sit on the ground. City frames rose from about 11 to 14 ms on an Apple M5;
+   the countryside is unchanged. A real phone and a gamepad were not tested,
+   and the handlebars and the rider's hands do not turn with the front wheel.
+
+3. Why were there differences?
+   Went well: preview renders and close-up shots in the game caught faults
+   early, and old and new versions were timed back to back. Compressing the
+   models removed the cost of the extra detail.
+   Went wrong: the bike's true wheelbase made it wipe out on landings, so the
+   physics kept its wider one. The first bike build doubled the page size
+   before anyone measured it. The first rock texture looked like cracked mud.
+   The facade shader failed at first because packed colours have four parts,
+   not three. The city costs more because each window is worked out per pixel.
+
+4. What can we do differently next time?
+   Sustain: preview in Blender first, then check close up in the game, and
+   rerun the handling bench after any change of size.
+   Improve: measure download size with every new model, treat ice crystals and
+   other glowing scenery as collectables when asked to remove them, and test on
+   a real phone. Next candidates: a cheaper city shader for reflections, and
+   handlebars that steer.
