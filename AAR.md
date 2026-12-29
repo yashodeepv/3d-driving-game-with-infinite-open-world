@@ -31,3 +31,36 @@ Commit range: 4eafbd5..052711c
    Improve: measure Retina frame time from the first version, make sure
    background jobs have ended before reusing their folder, keep test runs short,
    and test on a real phone before calling mobile done.
+
+## 2026-12-29: Blender car and trees, rebuilt roads
+
+Commit range: 6e3dbf5..6aa85ee
+
+1. What was supposed to happen?
+   Replace the box car with one modelled in Blender, make the roads feel real,
+   and model the trees in Blender too.
+
+2. What actually happened?
+   The car, two broadleaf trees, a pine, a saguaro and a shrub are now built by
+   Blender scripts. Roads were rebuilt with wear, repairs, paint, shoulders,
+   guardrails and junctions, plus kerbs and lamps downtown. Tests ran without
+   errors. All 4,147 plants measured sit within 0.35 m of the drawn ground.
+   Frame time on an Apple M5 at Retina density rose from about 11 to 14 ms.
+   The bike, rocks and buildings are still simple shapes, guardrails and lamps
+   have no collision, and no real phone was tested.
+
+3. Why were there differences?
+   Went well: close-up, aerial and measured checks found problems that the
+   driving view hid. Scripted models could be corrected and rebuilt in seconds.
+   Went wrong: the previous round added effects on top of crude models, so the
+   game still did not look real. Dirt roads first drew as asphalt because two
+   materials shared a cached shader. Tree trunks were invisible because glTF
+   flips the texture's vertical axis. Plants floated because a height lookup
+   reused a shared object.
+
+4. What can we do differently next time?
+   Sustain: check each model close up in the game, and measure placement
+   instead of judging it by eye.
+   Improve: fix models before adding effects, give each patched material its
+   own shader cache key, check texture direction on the first export, and test
+   on a real phone. Next candidates: the bike and rider, rocks and buildings.
