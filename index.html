@@ -182,6 +182,7 @@
   }
 
   /* -------- small screens -------- */
+  #gear { color: #ffd166; letter-spacing: 0; margin-left: 0.2em; }
   @media (max-width: 900px) {
     #speed { font-size: 42px; }
     #speedunit { font-size: 11px; letter-spacing: 0.35em; }
@@ -222,7 +223,7 @@
 
 <div class="hud" id="speedbox">
   <div id="speed">0</div>
-  <div id="speedunit">KM/H</div>
+  <div id="speedunit">KM/H <span id="gear">1</span></div>
 </div>
 
 <div class="hud" id="nitrobox">
@@ -1436,7 +1437,7 @@ const PROFILE = CITY // [lateral, lift, lateral, lift, isSidewalk]
      [RH + WALK, 0.15 + KERB, RH + WALK, -0.3, 1], [-RH - WALK, -0.3, -RH - WALK, 0.15 + KERB, 1]]
   : [[-RH - 1.9, 0.03, -RH, 0.13, 0], [-RH, 0.13, RH, 0.13, 0], [RH, 0.13, RH + 1.9, 0.03, 0]];
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
-function buildRoadGeo(ci, cj) {
+function buildRoadGeo(ci, cj, obstacles) {
   const wx0 = ci * CH, wz0 = cj * CH, STEP = 5, ROWS = CH / STEP;
   const mk = () => ({ pos: [], nrm: [], uv: [], road: [], bio: [], idx: [] });
   const asph = mk(), dirt = mk(), side = [];
@@ -1495,6 +1496,7 @@ function buildRoadGeo(ci, cj) {
           if (CITY) {
             if (lon % 25) continue;
             const p = at(u1, sgn * (RH + 0.7), 0.3), q = at(u1, sgn * (RH - 1.2), 0), top = p[1] + 7;
+            obstacles.push({ x: p[0] + wx0, z: p[2] + wz0, r: 0.12, h: 7, baseY: p[1], quiet: true });
             addPart(side, UNIT_BOX, 0.05, 0.055, 0.06, p[0], p[1] + 3.5, p[2], 0, 0.13, 7, 0.13);
             addPart(side, UNIT_BOX, 0.05, 0.055, 0.06, p[0], p[1] + 0.35, p[2], 0, 0.28, 0.7, 0.28);
             beam([p[0], top, p[2]], [q[0], top + 0.25, q[2]], 0.09, 0.09, 0.05, 0.055, 0.06);
@@ -1505,6 +1507,7 @@ function buildRoadGeo(ci, cj) {
           const lat = sgn * (RH + 2.3), far = at(u1, sgn * (RH + 38), 0)[1], here = hAt(u1, 0);
           if (far < here - 2.5 || far < WATER) { // drop or lake beside the road: W-beam guardrail
             const a = at(u1, lat, 0), c = at(u2, lat, 0), up = (p, y) => [p[0], p[1] + y, p[2]];
+            obstacles.push({ x: (a[0] + c[0]) / 2 + wx0, z: (a[2] + c[2]) / 2 + wz0, dx: (c[0] - a[0]) / 2, dz: (c[2] - a[2]) / 2, r: 0.1, h: 0.85, baseY: (a[1] + c[1]) / 2, quiet: true });
             beam(up(a, 0.76), up(c, 0.76), 0.07, 0.12, 0.50, 0.52, 0.54);
             beam(up(a, 0.66), up(c, 0.66), 0.03, 0.12, 0.34, 0.35, 0.37);
             beam(up(a, 0.56), up(c, 0.56), 0.07, 0.12, 0.50, 0.52, 0.54);
@@ -1627,7 +1630,7 @@ function buildCity(ci, cj, obstacles) {
       box.setAttribute('color', new THREE.BufferAttribute(bc, 3));
       box.translate(wx - wx0, gh + h / 2, wz - wz0);
       boxes.push(box);
-      obstacles.push({ x: wx, z: wz, r: Math.min(w, d) * 0.5, h: h, baseY: gh });
+      obstacles.push({ x: wx, z: wz, r: Math.min(w, d) * 0.5, hw: w / 2, hd: d / 2, h: h, baseY: gh });
     }
   }
   return boxes.length ? mergeGeometries(boxes, false) : null;
@@ -1666,22 +1669,22 @@ function buildScenery(ci, cj, obstacles) {
     if (bio.snow > 0.55) {
       if (roll < 0.62) { // pine
         plant('pine', lx, h, lz, rot, sc * 0.95, rng(), true);
-        obstacles.push({ x: wx, z: wz, r: 0.9 * sc });
+        obstacles.push({ x: wx, z: wz, r: 0.34 * sc, h: 6 * sc, baseY: h });
       } else if (roll < 0.82) { // rock
         addPart(parts, GEO.rock, 0.62, 0.66, 0.74, lx, h + 0.5 * sc, lz, rot, sc * 1.3, sc * 0.9, sc);
-        obstacles.push({ x: wx, z: wz, r: 1.2 * sc });
+        obstacles.push({ x: wx, z: wz, r: 1.05 * sc, h: 0.9 * sc, baseY: h });
       } else { // glowing ice crystal
         const pink = rng() < 0.4;
         addPart(glowParts, GEO.crystal, pink ? 1.9 : 0.2, pink ? 0.5 : 1.7, pink ? 1.05 : 1.9, lx, h + 1.2 * sc, lz, rot, sc, sc, sc);
-        obstacles.push({ x: wx, z: wz, r: 0.5 * sc });
+        obstacles.push({ x: wx, z: wz, r: 0.5 * sc, h: 2 * sc, baseY: h });
       }
     } else if (bio.desert > 0.55) {
       if (roll < 0.5) { // saguaro
         plant('saguaro', lx, h, lz, rot, sc, rng());
-        obstacles.push({ x: wx, z: wz, r: 0.6 * sc });
+        obstacles.push({ x: wx, z: wz, r: 0.36 * sc, h: 3.6 * sc, baseY: h });
       } else if (roll < 0.85) { // red rock
         addPart(parts, GEO.rock, 0.66, 0.42, 0.30, lx, h + 0.5 * sc, lz, rot, sc * 1.4, sc * 0.8, sc);
-        obstacles.push({ x: wx, z: wz, r: 1.25 * sc });
+        obstacles.push({ x: wx, z: wz, r: 1.1 * sc, h: 0.8 * sc, baseY: h });
       } else { // dry bush
         plant('shrub', lx, h, lz, rot, sc * 1.3, rng());
       }
@@ -1691,10 +1694,10 @@ function buildScenery(ci, cj, obstacles) {
         if (rng() > 0.2 + bio.forest * 0.75) continue;
         const g = rng();
         plant(g < 0.42 ? 'oak' : g < 0.75 ? 'ash' : 'pine', lx, h, lz, rot, sc, (g * 7) % 1);
-        obstacles.push({ x: wx, z: wz, r: 0.9 * sc });
+        obstacles.push({ x: wx, z: wz, r: 0.34 * sc, h: 6 * sc, baseY: h });
       } else {
         addPart(parts, GEO.rock, 0.55, 0.53, 0.50, lx, h + 0.45 * sc, lz, rot, sc * 1.2, sc * 0.8, sc);
-        obstacles.push({ x: wx, z: wz, r: 1.1 * sc });
+        obstacles.push({ x: wx, z: wz, r: 1.0 * sc, h: 0.8 * sc, baseY: h });
       }
     }
   }
@@ -1718,7 +1721,7 @@ function createChunk(ci, cj) {
   tMesh.receiveShadow = true;
   tMesh.castShadow = true;
   meshes.push(tMesh);
-  const rGeo = buildRoadGeo(ci, cj);
+  const rGeo = buildRoadGeo(ci, cj, obstacles);
   if (rGeo.asphalt) {
     const rMesh = new THREE.Mesh(rGeo.asphalt, roadAsphaltMat);
     rMesh.receiveShadow = true;
@@ -1838,7 +1841,7 @@ function buildCar() {
   const part = (name) => prep(carAsset.getObjectByName(name));
   group.add(part('body'));
   const wheelSrc = part('wheel'), caliperSrc = part('caliper');
-  const wheelR = 0.36, wheels = [], frontPivots = [];
+  const wheelR = 0.36, wheels = [], frontPivots = [], suspension = [];
   for (const [x, z] of [[-0.8, 1.4], [0.8, 1.4], [-0.8, -1.36], [0.8, -1.36]]) {
     const pivot = new THREE.Group(), spin = new THREE.Group(), side = x < 0 ? Math.PI : 0; // modelled facing +x
     pivot.position.set(x, wheelR, z);
@@ -1847,7 +1850,7 @@ function buildCar() {
     spin.add(w);
     pivot.add(spin, c); // the caliper steers with the wheel but does not spin
     group.add(pivot);
-    wheels.push(spin);
+    wheels.push(spin); suspension.push(pivot);
     if (z > 0) frontPivots.push(pivot);
   }
   // exhaust flames (visible during nitro)
@@ -1878,7 +1881,7 @@ function buildCar() {
     group.add(g);
   }
   scene.add(group);
-  return { group, wheels, frontPivots, flames, headlights, under, tailMat, flameMat, hlGlowMat, wheelR, isBike: false };
+  return { group, wheels, frontPivots, flames, headlights, under, tailMat, flameMat, hlGlowMat, wheelR, suspension, isBike: false };
 }
 
 /* ---------------- the bike ---------------- */
@@ -1956,7 +1959,7 @@ function buildBike() {
   const hlGlowMat = new THREE.SpriteMaterial({ map: softGlowTex, color: 0xffe9b0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
   const gg = new THREE.Sprite(hlGlowMat); gg.scale.set(1.0, 1.0, 1); gg.position.set(0, 0.95, 1.25); group.add(gg);
   scene.add(group);
-  return { group, wheels, frontPivots, flames, headlights, under, tailMat, flameMat, hlGlowMat, wheelR: R, isBike: true };
+  return { group, wheels, frontPivots, flames, headlights, under, tailMat, flameMat, hlGlowMat, wheelR: R, suspension: [wheels[0], frontPivots[0]], isBike: true };
 }
 const car = VEHICLE === 'bike' ? buildBike() : buildCar();
 const IS_BIKE = car.isBike;
@@ -2639,12 +2642,12 @@ class AudioSys {
     this.skidGain.connect(this.master); skidSrc.start();
     this.ready = true;
   }
-  update(speed01, throttle, drifting, nitro) {
+  update(speed01, throttle, drifting, nitro, rpm) {
     if (!this.ready) return;
     const t = this.ctx.currentTime;
-    const freq = 46 + speed01 * 120 + (nitro ? 22 : 0);
+    const freq = 34 + rpm * 135 + (nitro ? 16 : 0); // rises and drops through the gears
     for (const o of this.oscs) o.frequency.setTargetAtTime(freq, t, 0.06);
-    this.engineFilter.frequency.setTargetAtTime(320 + speed01 * 1100, t, 0.1);
+    this.engineFilter.frequency.setTargetAtTime(280 + rpm * 900 + Math.abs(throttle) * 500, t, 0.08);
     this.engineGain.gain.setTargetAtTime(0.035 + Math.abs(throttle) * 0.05 + speed01 * 0.035, t, 0.1);
     this.windGain.gain.setTargetAtTime(speed01 * speed01 * 0.22, t, 0.15);
     this.skidGain.gain.setTargetAtTime(drifting ? 0.13 : 0, t, 0.07);
@@ -2739,6 +2742,9 @@ function pollGamepad() {
     return;
   }
   const ax = gp.axes[0] || 0;
+  padIn.steer = Math.abs(ax) > 0.08 ? Math.sign(ax) * Math.pow((Math.abs(ax) - 0.08) / 0.92, 1.4) : 0;
+  padIn.gas = gp.buttons[7] ? gp.buttons[7].value : 0;
+  padIn.brake = gp.buttons[6] ? gp.buttons[6].value : 0;
   setGpKey('ArrowLeft', ax < -0.3);
   setGpKey('ArrowRight', ax > 0.3);
   setGpKey('ArrowUp', pressed(7) || pressed(12));   // RT / dpad-up
@@ -2782,7 +2788,7 @@ const state = {
   shake: 0,
   steerVis: 0,
   combo: 1, comboTimer: 0,
-  lastGroundH: 0, groundVy: 0,
+  yawRate: 0,
   pitchVel: 0, rollVel: 0, spinP: 0, spinR: 0, freeAir: false,
 };
 document.getElementById('best').textContent = 'BEST ' + state.best;
@@ -2794,19 +2800,17 @@ document.getElementById('best').textContent = 'BEST ' + state.best;
   const slope = (roadCurve(0, 4) - roadCurve(0, -4)) / 8;
   state.heading = Math.atan2(slope, 1);
   state.pos.y = surfaceHeight(sx, 0) + CAR_LIFT;
-  state.lastGroundH = state.pos.y;
 }
 
 function rescue() {
   const info = nearestRoadInfo(state.pos.x + off.x, state.pos.z + off.z);
   state.pos.x = info.x - off.x;
   state.pos.z = info.z - off.z;
-  state.pos.y = surfaceHeight(info.x, info.z) + CAR_LIFT + 0.5;
+  state.pos.y = surfaceHeight(info.x, info.z) + CAR_LIFT + 0.2;
   state.heading = info.heading;
+  resetDynamics();
   state.vel.set(0, 0, 0);
   state.vy = 0;
-  state.lastGroundH = state.pos.y;
-  state.groundVy = 0;
   showPopup('RESCUED', '#00f0ff');
 }
 
@@ -2824,6 +2828,7 @@ function showPopup(text, color) {
 }
 const hud = {
   speed: document.getElementById('speed'),
+  gear: document.getElementById('gear'),
   score: document.getElementById('score'),
   best: document.getElementById('best'),
   nitro: document.getElementById('nitrofill'),
@@ -2979,185 +2984,391 @@ const right = new THREE.Vector3();
 let camMode = 0;
 const camPos = new THREE.Vector3(0, 8, -14);
 const camLook = new THREE.Vector3();
+let camYaw = state.heading, camHigh = state.pos.y, camPush = 0, camSpeed = 0;
 let fovCurrent = 62;
 let skidTimer = 0, dustTimer = 0;
 
+/* ---- vehicle model ----
+   A sprung body on four (car) or two (bike) wheels, stepped at 120 Hz.
+   Everything is per kilogram, so forces read as accelerations in m/s².
+   · each wheel has a spring, a damper and a bump stop, and only grips while loaded
+   · tyres follow a slip curve: grip builds, peaks near 10°, then fades into a slide
+   · driving, braking and cornering share one friction budget per axle
+   · weight shifts under power, brakes and cornering, which moves the grip around */
+const G = 12;                     // slightly above 9.81 so jumps feel weighty at game speeds
+const CAR = IS_BIKE
+  ? { a: 1.1, b: 1.1, half: 0, cg: 0.55, power: 330, launch: 10, iy: 0.9, ip: 0.9, ir: 0.3, steer: 0.5, r: 0.5, reach: 0.85 }
+  : { a: 1.4, b: 1.36, half: 0.8, cg: 0.46, power: 345, launch: 11.5, iy: 1.55, ip: 1.35, ir: 0.38, steer: 0.58, r: 0.92, reach: 1.38 };
+const SPRING = 118, DAMP = 10.5, SAG = G / SPRING;  // whole vehicle: ~1.7 Hz ride, about half critical damping
+const GEARS = [0, 15, 26, 38, 52, 68, 90];          // top speed of each gear, m/s
+const WHEELS = IS_BIKE
+  ? [{ x: 0, z: -1.1 }, { x: 0, z: 1.1, front: true }]
+  : [{ x: -0.8, z: 1.4, front: true }, { x: 0.8, z: 1.4, front: true }, { x: -0.8, z: -1.36 }, { x: 0.8, z: -1.36 }];
+WHEELS.forEach((w, i) => { w.comp = SAG; w.ground = null; w.load = G / WHEELS.length; w.node = car.suspension[i]; w.restY = w.node.position.y; });
+const tyre = (slip, stiff) => Math.sin(1.45 * Math.atan(stiff * slip)); // −1..1 of available grip
+const surf = { mu: 1.25, roll: 0.12, drag: 0, name: 'road' };
+const drv = { gear: 1, shift: 0, rpm: 0, steer: 0, spin: 0, slipR: 0, lock: false, still: true, wipe: 0, throttleHeld: false, steerHeld: false };
+let nearObs = [];
+
+function surfaceAt(rd, h, bio) { // grip and rolling resistance under the car
+  const road = 1 - smoothstep(RH - 0.5, RH + 1.8, rd);
+  const mu = lerp(lerp(0.82, 0.70, bio.desert), 0.52, bio.snow);
+  const onRoad = CITY ? 1.12 : lerp(1.22, 0.92, bio.snow * 0.6);
+  surf.mu = lerp(mu, onRoad, road);
+  surf.roll = lerp(0.7 + bio.desert * 1.0 + bio.snow * 0.4, 0.12, road);
+  surf.drag = lerp(0.007, 0, road);
+  surf.water = h < WATER + 0.15;
+  surf.road = road;
+}
+function resetDynamics() {
+  state.vy = 0; state.pitch = state.roll = 0; state.pitchVel = state.rollVel = state.yawRate = 0;
+  state.freeAir = false; state.spinP = state.spinR = 0; state.airTime = 0; state.grounded = true;
+  drv.steer = 0; drv.gear = 1; drv.wipe = 0;
+  for (const w of WHEELS) { w.comp = SAG; w.ground = null; }
+}
+const padIn = { steer: 0, gas: 0, brake: 0 }; // analog gamepad values
+const _in = { throttle: 0, brake: 0, steer: 0, hand: 0 };
+
+function stepVehicle(dt) {
+  const wx = state.pos.x + off.x, wz = state.pos.z + off.z;
+  const sh = Math.sin(state.heading), ch = Math.cos(state.heading);
+  let vf = state.vel.x * sh + state.vel.z * ch;   // forward speed
+  let vr = state.vel.x * ch - state.vel.z * sh;   // sideways speed, + toward `right`
+  const av = Math.abs(vf), dir = vf < -0.5 ? -1 : 1;
+
+  // ---- suspension
+  const sp = Math.sin(state.pitch), cp = Math.cos(state.pitch), sr = IS_BIKE ? 0 : Math.sin(state.roll), cr = IS_BIKE ? 1 : Math.cos(state.roll); // a bike leans about its tyres
+  const cgY = state.pos.y - CAR_LIFT + CAR.cg, upright = cp * Math.cos(state.roll);
+  let lift = 0, tPitch = 0, tRoll = 0, loadF = 0, loadR = 0, touching = 0, gF = 0, gB = 0, gL = 0, gRt = 0, wall = false;
+  const k = SPRING / WHEELS.length, c = DAMP / WHEELS.length;
+  for (const w of WHEELS) {
+    const px = w.x * cr + CAR.cg * sr, pz = w.z * cp;
+    const ground = groundHeight(wx + sh * pz + ch * px, wz + ch * pz - sh * px);
+    if (w.ground !== null && ground - w.ground > 0.75 && ground > state.pos.y + 0.5) wall = true; // side of a ramp
+    const y = cgY + (w.x * sr - CAR.cg * cr) * cp - w.z * sp;
+    let comp = SAG + ground - y;
+    const rate = w.ground === null ? 0 : clamp((comp - w.comp) / dt, -30, 30);
+    w.ground = ground; w.gap = ground - y;
+    w.comp = comp;
+    w.load = 0;
+    if (comp > 0 && upright > 0.25) {
+      let f = k * comp + c * rate * (rate > 0 ? 0.8 : 1.15);         // softer in bump, firmer in rebound
+      if (comp > 0.20) f += (comp - 0.20) * k * 5;                    // bump stop
+      f = clamp(f, 0, 45);
+      w.load = f; touching++;
+      lift += f; tRoll += f * w.x; tPitch -= f * w.z;
+      if (w.front) loadF += f; else loadR += f;
+    }
+    if (w.z > 0) gF += ground; else gB += ground;
+    if (w.x < 0) gL += ground; else gRt += ground;
+  }
+  const half = WHEELS.length / 2;
+  const slopeF = (gF - gB) / half / (CAR.a + CAR.b), slopeR = CAR.half ? (gRt - gL) / half / (2 * CAR.half) : 0;
+  if (wall) { // ran into the side of a ramp: bounce off instead of teleporting onto it
+    const r = rampInfoAt(wx + sh * CAR.a, wz + ch * CAR.a), nx = r.fz, nz = -r.fx;
+    const side = state.vel.x * nx + state.vel.z * nz, along = state.vel.x * r.fx + state.vel.z * r.fz;
+    const [ax, az, v] = !r.kind ? [sh, ch, vf] : Math.abs(side) * 2.5 > Math.abs(along) ? [nx, nz, side] : [r.fx, r.fz, along];
+    state.pos.x -= state.vel.x * dt * 3; state.pos.z -= state.vel.z * dt * 3;
+    state.vel.x -= ax * v * 1.25; state.vel.z -= az * v * 1.25;
+    hitEffects(Math.abs(v), state.pos.x + sh * 2, state.pos.z + ch * 2);
+    for (const w of WHEELS) w.ground = null;
+    return;
+  }
+
+  // ---- driver inputs
+  const slide = Math.atan2(vr, Math.max(av, 3));  // angle between where it points and where it goes
+  const grip = surf.mu * G;
+  const maxSteer = Math.min(CAR.steer, (CAR.a + CAR.b) * grip * 0.95 / Math.max(av * av, 1) + 0.13);
+  let want = -_in.steer * maxSteer;
+  if (av > 6) want += clamp(slide, -0.6, 0.6) * (_in.hand ? 0.55 : 0.8) * smoothstep(0.06, 0.2, Math.abs(slide)) * dir; // the driver catches slides
+  want = clamp(want, -CAR.steer, CAR.steer);
+  const rateS = (Math.abs(want) < Math.abs(drv.steer) ? 5.5 : 3.4) / (1 + av * 0.012);
+  drv.steer += clamp(want - drv.steer, -rateS * dt, rateS * dt);
+
+  // ---- engine and gearbox
+  drv.shift = Math.max(0, drv.shift - dt);
+  if (vf > GEARS[drv.gear] * 0.97 && drv.gear < 6 && _in.throttle) { drv.gear++; drv.shift = 0.13; }
+  else if (drv.gear > 1 && vf < GEARS[drv.gear - 1] * 0.78) drv.gear--;
+  const rpmT = clamp(Math.max(av / GEARS[drv.gear], drv.spin * 0.9, _in.throttle && touching === 0 ? 0.95 : 0.14), 0, 1.05);
+  drv.rpm += (rpmT - drv.rpm) * (1 - Math.exp(-14 * dt));
+  let drive = 0, brakeF = 0;
+  if (_in.throttle) {
+    if (vf < -1) brakeF = _in.throttle * 13;
+    else drive = _in.throttle * Math.min(CAR.launch, CAR.power / Math.max(vf, 6)) * (drv.shift > 0 ? 0.25 : 1);
+  }
+  if (state.nitroActive && touching) drive += 9;
+  if (_in.brake) { if (vf > 0.8) brakeF = _in.brake * 15; else drive = vf > -13 ? -5 * _in.brake : 0; }
+  if (surf.water && drive > 0) drive *= 0.75;
+
+  // ---- tyre forces
+  const capF = surf.mu * loadF, capR = surf.mu * loadR;
+  const share = IS_BIKE ? 0 : 0.35;                                    // car: rear-biased all-wheel drive
+  let fxF = drive * share - Math.sign(vf) * brakeF * 0.6, fxR = drive * (1 - share) - Math.sign(vf) * brakeF * 0.4;
+  if (_in.hand && av > 0.5) fxR = -Math.sign(vf) * capR * 0.42;
+  drv.spin = clamp((Math.abs(fxR) - capR) / 6, 0, 1) * (drive !== 0 ? 1 : 0);
+  fxF = clamp(fxF, -capF, capF); fxR = clamp(fxR, -capR, capR);
+  const room = (fx, cap) => (cap > 0.01 ? Math.sqrt(Math.max(0.2, 1 - (fx / cap) * (fx / cap) * 0.85)) : 0);
+  const den = Math.max(av, 2.5);
+  const slipF = Math.atan2(vr + CAR.a * state.yawRate, den) * dir - drv.steer, slipR = Math.atan2(vr - CAR.b * state.yawRate, den) * dir;
+  drv.slipR = slipR;
+  drv.lock = !!_in.hand && av > 1;
+  const fyF = -tyre(slipF * dir, 11) * capF * room(fxF, capF);
+  const fyR = -tyre(slipR * dir, 13) * capR * 1.05 * (drv.lock ? 0.55 : room(fxR, capR));
+
+  // ---- body: forward, sideways, yaw
+  const cs = Math.cos(drv.steer), ss = Math.sin(drv.steer);
+  let ax = fxF * cs - fyF * ss + fxR, ay = fyF * cs + fxF * ss + fyR;
+  tPitch -= (ax * CAR.cg) * (touching ? 1 : 0); tRoll += ay * CAR.cg * 0.85;
+  ax -= lift * slopeF * Math.min(1, touching); ay -= lift * slopeR * Math.min(1, touching);
+  ax -= vf * av * (0.00125 + (touching ? surf.drag : 0));              // air, plus soft ground
+  if (touching) {
+    ax -= clamp(vf / dt, -1, 1) * surf.roll * (lift / G);
+    if (!_in.throttle && !_in.brake) ax -= clamp(vf * 0.1, -1.1, 1.1);  // engine braking
+    if (surf.water) { ax -= vf * 1.1; ay -= vr * 2; }
+  }
+  vf += (ax + vr * state.yawRate) * dt;
+  vr += (ay - vf * state.yawRate) * dt;
+  state.yawRate += (CAR.a * fyF * cs - CAR.b * fyR) / CAR.iy * dt;
+  if (touching) {
+    state.yawRate *= 1 - Math.min(1, 1.1 * dt);
+    const over = Math.abs(slide) - 0.7;                                // past 40° help it back instead of spinning out
+    if (over > 0 && av > 4) state.yawRate += Math.sign(slide) * over * 26 * dt;
+    if (av < 5) { // tyres roll without slipping at parking speeds
+      const t = (1 - av / 5) * Math.min(1, 14 * dt);
+      state.yawRate += (vf * Math.tan(drv.steer) / (CAR.a + CAR.b) - state.yawRate) * t;
+      vr -= vr * t;
+      if (!_in.throttle && !_in.brake && av < 0.35) { vf *= 1 - Math.min(1, 8 * dt); }
+    }
+  }
+  state.heading += state.yawRate * dt;
+  const sh2 = Math.sin(state.heading), ch2 = Math.cos(state.heading);
+  state.vel.set(sh2 * vf + ch2 * vr, 0, ch2 * vf - sh2 * vr);
+
+  // ---- body: heave, pitch, roll
+  state.vy += (lift - G) * dt;
+  if (touching) {
+    state.pitchVel += tPitch / CAR.ip * dt;
+    if (IS_BIKE) { // riders balance the machine: lean until gravity and cornering cancel out
+      const lean = clamp(-Math.atan(vf * state.yawRate / 9.81), -0.95, 0.95);
+      state.rollVel += ((lean - state.roll) * 90 - state.rollVel * 15) * dt;
+    } else {
+      const along = Math.atan(slopeR) - state.roll;
+      state.rollVel += (tRoll / CAR.ir + along * 60) * dt;             // the extra term is the anti-roll bar
+    }
+  } else airControl(dt, vf);
+  state.pitch += state.pitchVel * dt;
+  state.roll += state.rollVel * dt;
+  if (state.freeAir) { state.spinP += state.pitchVel * dt; state.spinR += state.rollVel * dt; }
+
+  state.pos.x += state.vel.x * dt; state.pos.z += state.vel.z * dt;
+  state.pos.y += state.vy * dt;
+  collide();
+
+  // ---- hard floor: never let the body sink through the ground
+  const under = groundHeight(state.pos.x + off.x, state.pos.z + off.z) + CAR_LIFT;
+  const tilt = Math.cos(state.pitch) * Math.cos(state.roll), floor = under + (tilt > 0.25 ? -0.16 : 0.25);
+  if (state.pos.y < floor) {
+    const slopeV = (state.vel.x * sh2 + state.vel.z * ch2) * slopeF;
+    if (tilt <= 0.25 && state.freeAir) land(state.vy);
+    state.pos.y = floor;
+    if (state.vy < slopeV) state.vy = slopeV;
+  }
+
+  // ---- take-off and landing
+  if (touching) {
+    if (state.freeAir) land(drv.fall);
+    state.airTime = 0;
+    state.grounded = true;
+    drv.fall = 0;
+  } else {
+    state.airTime += dt;
+    drv.fall = Math.min(drv.fall || 0, state.vy);
+    if (state.airTime > 0.1 && !state.freeAir) {
+      state.grounded = false; state.freeAir = true; drv.flip = drv.trick = false;
+      state.pitchVel *= 0.5; state.rollVel *= 0.5;
+      state.spinP = state.spinR = 0;
+      drv.throttleHeld = !!_in.throttle || !!_in.brake; drv.steerHeld = !!_in.steer; // keys still held from the run-up are not tricks
+      if (drv.kicker > 0 && vf > 20) { // a curved kicker rotates you through one clean backflip
+        const T = (state.vy + Math.sqrt(state.vy * state.vy + 2 * G * RAMP_HC)) / G;
+        if (T > 1.2) { state.pitchVel = -TAU / (T * 0.92); drv.flip = true; }
+      }
+    }
+  }
+}
+
+/* in the air: fresh W/S presses flip, fresh A/D presses roll; hands off levels out */
+function airControl(dt, vf) {
+  if (!state.freeAir) return;
+  if (!_in.throttle && !_in.brake) drv.throttleHeld = false;
+  if (!_in.steer) drv.steerHeld = false;
+  const auth = state.nitroActive ? 1.7 : 1;
+  const p = drv.throttleHeld ? 0 : _in.throttle - _in.brake, r = drv.steerHeld ? 0 : _in.steer;
+  if (p || r) drv.trick = true;
+  state.pitchVel += p * 6.5 * auth * dt; state.rollVel += r * 8 * auth * dt;
+  state.pitchVel = clamp(state.pitchVel, -7, 7); state.rollVel = clamp(state.rollVel, -8, 8);
+  // nose follows the flight path once a rotation is (nearly) complete or never started
+  const path = clamp(-Math.atan2(state.vy, Math.max(Math.abs(vf), 8)) * 0.6, -0.5, 0.5);
+  const settle = (angle, vel, target, spun) => {
+    const d = wrapPi(target - angle), free = !drv.trick || Math.abs(spun) < 0.7 || (Math.abs(spun) % TAU > TAU - 0.9 || Math.abs(spun) % TAU < 0.5);
+    return free && (!drv.trick || Math.abs(d) < 1.0) ? (d * 26 - vel * 8) * dt : 0;
+  };
+  if (Math.abs(state.spinP) > TAU - 0.9) drv.flip = false; // automatic backflip nearly done: level out
+  if (!p && !drv.flip) state.pitchVel += settle(state.pitch, state.pitchVel, path, state.spinP);
+  if (!r) state.rollVel += settle(state.roll, state.rollVel, 0, state.spinR);
+}
+
+function land(vy) {
+  const flips = Math.floor(Math.abs(state.spinP) / TAU + 0.15), rolls = Math.floor(Math.abs(state.spinR) / TAU + 0.15);
+  state.pitch = wrapPi(state.pitch); state.roll = wrapPi(state.roll);
+  const air = state.airTime, resid = Math.max(Math.abs(state.pitch), Math.abs(state.roll));
+  state.freeAir = false; state.spinP = state.spinR = 0;
+  if (vy < -5) {
+    audio.thud();
+    state.shake = Math.min(0.6, -vy * 0.035);
+    for (let i = 0; i < 14; i++) {
+      dust.spawn(state.pos.x + (Math.random() - 0.5) * 2.4, state.pos.y, state.pos.z + (Math.random() - 0.5) * 2.4,
+        (Math.random() - 0.5) * 7, 2 + Math.random() * 3, (Math.random() - 0.5) * 7, 0.9, 0.62, 0.56, 0.46);
+    }
+    if (vy < -9) burstSparks(state.pos.x, state.pos.y + 0.2, state.pos.z, 22, 5);
+  }
+  if (resid > 0.95) { // landed on its side, nose or roof: scrub speed and set it back on its wheels
+    drv.wipe = 0.6;
+    state.vel.multiplyScalar(0.35);
+    state.pitchVel = state.rollVel = 0; state.yawRate *= 0.3;
+    showPopup('WIPEOUT!', '#ff5566');
+    state.shake = 0.7; audio.thud();
+    burstSparks(state.pos.x, state.pos.y + 0.4, state.pos.z, 40, 7);
+    breakCombo(true);
+  } else if (flips + rolls > 0) {
+    const pts = comboPoints((flips + rolls) * 250);
+    addScore(pts);
+    showPopup([flips ? flips + ' FLIP' + (flips > 1 ? 'S' : '') : '', rolls ? rolls + ' ROLL' + (rolls > 1 ? 'S' : '') : '']
+      .filter(Boolean).join(' + ') + ' +' + pts, '#ffd166');
+    bumpCombo();
+  } else if (air > 0.55) {
+    const pts = comboPoints(Math.round(air * 130));
+    addScore(pts);
+    showPopup('AIR +' + pts, '#9dffb0');
+    bumpCombo();
+  }
+}
+
+/* ---- collisions: the vehicle is two circles (nose and tail) against trunks,
+   rocks, poles, guardrails and building walls; off-centre hits spin it ---- */
+function gatherObstacles() {
+  nearObs.length = 0;
+  const X = state.pos.x + off.x, Z = state.pos.z + off.z;
+  const cci = Math.floor(X / CH), ccj = Math.floor(Z / CH);
+  for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+    const ch = chunks.get(chunkKey(cci + di, ccj + dj));
+    if (ch) for (const ob of ch.obstacles) if (Math.abs(ob.x - X) < 28 && Math.abs(ob.z - Z) < 28) nearObs.push(ob);
+  }
+}
+const _cp = { x: 0, z: 0 };
+function closestOn(ob, x, z) { // nearest point of an obstacle's core shape
+  if (ob.hw) { _cp.x = clamp(x, ob.x - ob.hw, ob.x + ob.hw); _cp.z = clamp(z, ob.z - ob.hd, ob.z + ob.hd); }
+  else if (ob.dx !== undefined) {
+    const t = clamp(((x - ob.x) * ob.dx + (z - ob.z) * ob.dz) / (ob.dx * ob.dx + ob.dz * ob.dz), -1, 1);
+    _cp.x = ob.x + ob.dx * t; _cp.z = ob.z + ob.dz * t;
+  } else { _cp.x = ob.x; _cp.z = ob.z; }
+  return _cp;
+}
+function collide() {
+  for (const ob of nearObs) {
+    if (ob.h && state.pos.y > ob.baseY + ob.h) continue; // flew over it
+    const core = ob.hw || ob.dx !== undefined ? 0.06 : ob.r;
+    for (const end of [CAR.reach, -CAR.reach]) {
+      const sh = Math.sin(state.heading), ch = Math.cos(state.heading);
+      const rx = sh * end, rz = ch * end, x = state.pos.x + off.x + rx, z = state.pos.z + off.z + rz;
+      const q = closestOn(ob, x, z);
+      let nx = x - q.x, nz = z - q.z, d = Math.hypot(nx, nz);
+      const pen = core + CAR.r - d;
+      if (pen <= 0) continue;
+      if (d < 1e-4) { const l = state.vel.length() || 1; nx = -state.vel.x / l; nz = -state.vel.z / l; d = 1; }
+      nx /= d; nz /= d;
+      state.pos.x += nx * pen; state.pos.z += nz * pen;
+      // rigid-body impulse at the contact, with a little restitution and scraping friction
+      const px = rx - nx * CAR.r, pz = rz - nz * CAR.r;                 // contact point relative to the centre
+      const vx = state.vel.x + state.yawRate * pz, vz = state.vel.z - state.yawRate * px;
+      const vn = vx * nx + vz * nz;
+      if (vn >= 0) continue;
+      const lever = pz * nx - px * nz;
+      const j = -(1 + 0.22) * vn / (1 + lever * lever / CAR.iy);
+      const tx = -nz, tz = nx, vt = vx * tx + vz * tz, jt = -clamp(vt * 0.5, -0.25 * j, 0.25 * j), leverT = pz * tx - px * tz;
+      state.vel.x += nx * j + tx * jt; state.vel.z += nz * j + tz * jt;
+      state.yawRate = clamp(state.yawRate + (lever * j + leverT * jt) / CAR.iy, -6, 6);
+      hitEffects(-vn, state.pos.x + px, state.pos.z + pz);
+    }
+  }
+}
+function hitEffects(v, x, z) {
+  if (v > 2) burstSparks(x, state.pos.y + 0.5, z, Math.min(40, 4 + v * 2 | 0), 5);
+  if (v > 4) { audio.thud(); state.shake = Math.min(0.8, v * 0.04); }
+  if (v > 8) breakCombo();
+}
+
 function physics(dt) {
   const wx = state.pos.x + off.x, wz = state.pos.z + off.z;
-  fwd.set(Math.sin(state.heading), 0, Math.cos(state.heading));
-  right.set(Math.cos(state.heading), 0, -Math.sin(state.heading));
-
-  const s = terrainSample(wx, wz);
-  const roadness = 1 - smoothstep(RH - 1, RH + 9, s.rd);
+  const s = terrainSample(wx, wz), sh0 = s.h, rd0 = s.rd;
   const bio = biomeAt(wx, wz);
-  const inWater = s.h < WATER + 0.15;
-  const ramp = rampInfoAt(wx, wz);   // dominant ramp under the car this frame (for flip launches)
+  surfaceAt(rd0, sh0, bio);
+  const roadness = surf.road, inWater = surf.water && state.grounded;
 
-  // decompose velocity
-  let vf = state.vel.dot(fwd);
-  let vr = state.vel.dot(right);
-  const speed = Math.abs(vf);
-
-  // input
-  const throttle = (keys['KeyW'] || keys['ArrowUp']) ? 1 : 0;
-  const brake = (keys['KeyS'] || keys['ArrowDown']) ? 1 : 0;
-  const steer = ((keys['KeyA'] || keys['ArrowLeft']) ? -1 : 0) + ((keys['KeyD'] || keys['ArrowRight']) ? 1 : 0);
-  const handbrake = keys['Space'] ? 1 : 0;
-  // nitro now fires in the air too (throttle not required while airborne)
+  _in.throttle = Math.max((keys['KeyW'] || keys['ArrowUp']) ? 1 : 0, 0);
+  _in.brake = (keys['KeyS'] || keys['ArrowDown']) ? 1 : 0;
+  _in.steer = ((keys['KeyA'] || keys['ArrowLeft']) ? -1 : 0) + ((keys['KeyD'] || keys['ArrowRight']) ? 1 : 0);
+  if (padIn.gas > 0.05) _in.throttle = padIn.gas;
+  if (padIn.brake > 0.05) _in.brake = padIn.brake;
+  if (Math.abs(padIn.steer) > 0.08) _in.steer = padIn.steer;
+  _in.hand = keys['Space'] ? 1 : 0;
+  const throttle = _in.throttle, steer = _in.steer;
+  // nitro also fires in the air (throttle not required while airborne)
   state.nitroActive = !!((keys['ShiftLeft'] || keys['ShiftRight']) && state.nitro > 0 && (throttle > 0 || !state.grounded));
   if (state.nitroActive) state.nitro = Math.max(0, state.nitro - 30 * dt);
 
-  if (state.grounded) {
-    // longitudinal
-    let maxV = lerp(30, 58, roadness) + (state.nitroActive ? 22 : 0);
-    if (inWater) maxV = 9;
-    let acc = lerp(15, 24, roadness) + (state.nitroActive ? 30 : 0);
-    acc *= Math.max(0, 1 - Math.pow(Math.max(vf, 0) / maxV, 3));
-    if (throttle) vf += acc * dt;
-    if (brake) {
-      if (vf > 0.5) vf -= 34 * dt;
-      else vf -= 11 * dt; // reverse
-    }
-    vf = Math.max(vf, -14);
-    // drags
-    vf -= vf * (inWater ? 1.4 : 0.13) * dt;
-    vf -= Math.sign(vf) * Math.min(Math.abs(vf), 1.6 * dt);
-    if (handbrake) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 14 * dt);
-    // slope pull
-    const hF = groundHeight(wx + fwd.x * 1.9, wz + fwd.z * 1.9);
-    const hB = groundHeight(wx - fwd.x * 1.9, wz - fwd.z * 1.9);
-    const slopeF = (hF - hB) / 3.8;
-    vf -= slopeF * 16 * dt * 0.55;
-    // steering (heading decreases for a right turn: screen-right is world -x here)
-    const steerRate = 2.9 / (1 + speed * 0.045);
-    state.heading -= steer * steerRate * dt * clamp(speed / 4, -1, 1) * Math.sign(vf || 1);
-    // lateral grip
-    let grip = handbrake ? 2.1 : lerp(bio.snow > 0.5 ? 3.6 : 5.5, 9.5, roadness);
-    if (inWater) grip = 2.5;
-    vr -= vr * Math.min(1, grip * dt);
-    // drifting adds a little sideways push while steering hard
-    if (handbrake && speed > 8) vr += steer * speed * 0.55 * dt;
-    // tilt to terrain
-    const hL = groundHeight(wx - right.x * 1.0, wz - right.z * 1.0);
-    const hR = groundHeight(wx + right.x * 1.0, wz + right.z * 1.0);
-    const tPitch = -Math.atan2(hF - hB, 3.8);
-    const tRoll = Math.atan2(hR - hL, 2.0);
-    const k = 1 - Math.exp(-9 * dt);
-    // bikes lean hard into a corner; cars barely roll
-    const leanK = IS_BIKE ? 0.55 : 0.09, leanSpeed = IS_BIKE ? 16 : 40;
-    state.pitch += (tPitch - throttle * 0.03 + brake * 0.04 - state.pitch) * k;
-    state.roll += (tRoll - steer * clamp(speed / leanSpeed, 0, 1) * leanK - state.roll) * k;
-  } else {
-    // airborne: free rotation for flips (W/S) and barrel rolls (A/D)
-    const pitchIn = (keys['KeyW'] || keys['ArrowUp']) ? 1 : (keys['KeyS'] || keys['ArrowDown']) ? -1 : 0;
-    const rollIn = (keys['KeyD'] || keys['ArrowRight']) ? 1 : (keys['KeyA'] || keys['ArrowLeft']) ? -1 : 0;
-    const auth = state.nitroActive ? 1.7 : 1.0;   // nitro lets you spin faster
-    state.pitchVel += pitchIn * 5.0 * auth * dt;
-    state.rollVel += rollIn * 6.0 * auth * dt;
-    state.pitchVel *= (1 - 0.25 * dt);
-    state.rollVel *= (1 - 0.25 * dt);
-    state.pitch += state.pitchVel * dt;
-    state.roll += state.rollVel * dt;
-    state.spinP += state.pitchVel * dt;
-    state.spinR += state.rollVel * dt;
+  const ramp = rampInfoAt(wx, wz);
+  drv.kicker = ramp.kind === 'curve' && ramp.add > 1 && state.vel.x * ramp.fx + state.vel.z * ramp.fz > 0 ? 0.3 : Math.max(0, (drv.kicker || 0) - dt);
+  gatherObstacles();
+  if (drv.wipe > 0) { // being set back on its wheels after a wipeout
+    drv.wipe -= dt;
+    const t = Math.min(1, 9 * dt);
+    state.pitch -= state.pitch * t; state.roll -= state.roll * t;
+    _in.throttle = _in.steer = 0;
   }
+  const n = Math.max(1, Math.round(dt * 120));
+  for (let i = 0; i < n; i++) stepVehicle(dt / n);
 
-  // recompose & integrate
   fwd.set(Math.sin(state.heading), 0, Math.cos(state.heading));
   right.set(Math.cos(state.heading), 0, -Math.sin(state.heading));
-  state.vel.copy(fwd).multiplyScalar(vf).addScaledVector(right, vr);
-  state.pos.x += state.vel.x * dt;
-  state.pos.z += state.vel.z * dt;
-
-  // air-nitro: forward thrust + a little lift for longer jumps
-  if (state.nitroActive && !state.grounded) {
-    state.vel.x += fwd.x * 24 * dt;
-    state.vel.z += fwd.z * 24 * dt;
-    state.vy += 6 * dt;
+  if (state.nitroActive && !state.grounded) { // air-nitro: thrust plus a little lift
+    state.vel.x += fwd.x * 14 * dt; state.vel.z += fwd.z * 14 * dt;
+    state.vy += 4 * dt;
   }
-
-  // vertical
-  state.vy -= 16 * dt;
-  state.pos.y += state.vy * dt;
+  const vf = state.vel.dot(fwd), vr = state.vel.dot(right), speed = Math.abs(vf);
   const newGroundH = groundHeight(state.pos.x + off.x, state.pos.z + off.z) + CAR_LIFT;
-  if (state.pos.y <= newGroundH) {
-    if (!state.grounded && state.vy < -9) {
-      audio.thud();
-      state.shake = Math.min(0.7, -state.vy * 0.045);
-      for (let i = 0; i < 14; i++) {
-        dust.spawn(state.pos.x + (Math.random() - 0.5) * 2.4, newGroundH, state.pos.z + (Math.random() - 0.5) * 2.4,
-          (Math.random() - 0.5) * 7, 2 + Math.random() * 3, (Math.random() - 0.5) * 7, 0.9, 0.62, 0.56, 0.46);
-      }
-      burstSparks(state.pos.x, newGroundH + 0.2, state.pos.z, 22, 5);
-    }
-    // flips & barrel rolls scored on landing (takes precedence over the air popup)
-    let landedTrick = false;
-    if (state.freeAir) {
-      const flips = Math.floor(Math.abs(state.spinP) / TAU + 0.12);
-      const rolls = Math.floor(Math.abs(state.spinR) / TAU + 0.12);
-      if (flips + rolls > 0) {
-        landedTrick = true;
-        const resid = Math.abs(wrapPi(state.pitch)) + Math.abs(wrapPi(state.roll));
-        if (resid < 1.5) {
-          const pts = comboPoints((flips + rolls) * 250);
-          addScore(pts);
-          const lbl = [flips ? flips + ' FLIP' + (flips > 1 ? 'S' : '') : '', rolls ? rolls + ' ROLL' + (rolls > 1 ? 'S' : '') : '']
-            .filter(Boolean).join(' + ');
-          showPopup(lbl + ' +' + pts, '#ffd166');
-          bumpCombo();
-        } else {
-          showPopup('WIPEOUT!', '#ff5566');
-          state.shake = 0.7; audio.thud();
-          breakCombo(true);
-        }
-      }
-      state.freeAir = false;
-      state.spinP = 0; state.spinR = 0; state.pitchVel = 0; state.rollVel = 0;
-      state.pitch = 0; state.roll = 0;
-    }
-    if (!state.grounded && state.airTime > 0.55 && !landedTrick) {
-      const pts = comboPoints(Math.round(state.airTime * 130));
-      addScore(pts);
-      showPopup('AIR +' + pts, '#9dffb0');
-      bumpCombo();
-    }
-    // remember how fast the ground was rising so ramp lips & crests launch the car
-    state.groundVy = state.grounded ? clamp((newGroundH - state.lastGroundH) / dt, -30, 15) : 0;
-    state.lastGroundH = newGroundH;
-    state.pos.y = newGroundH;
-    state.vy = 0;
-    state.grounded = true;
-    state.airTime = 0;
-  } else {
-    const wasGrounded = state.grounded;
-    state.grounded = state.pos.y - newGroundH < 0.35;
-    if (wasGrounded && !state.grounded) {
-      // just launched — carry the ramp's upward velocity and open a trick window
-      if (state.groundVy > 2) state.vy = Math.max(state.vy, state.groundVy);
-      state.freeAir = true;
-      state.spinP = 0; state.spinR = 0; state.pitchVel = 0; state.rollVel = 0;
-      // a curved kicker throws you into an automatic backflip, scaled by speed
-      if (ramp.kind === 'curve' && state.groundVy > 3) state.pitchVel = -(2.2 + speed * 0.045);
-    }
-    if (!state.grounded) state.airTime += dt;
-  }
 
   // drift scoring & effects
-  const drifting = state.grounded && Math.abs(vr) > 3.5 && speed > 10;
+  const drifting = state.grounded && Math.abs(vr) > 3 && speed > 8;
+  const scrub = state.grounded && !surf.water && (Math.abs(drv.slipR) > 0.17 && speed > 5 || drv.spin > 0.25 || (drv.lock && speed > 3) || (_in.brake > 0.9 && vf > 14));
   if (drifting) {
     state.driftAccum += Math.abs(vr) * dt * 9;
     state.driftEndTimer = 0.45;
+  }
+  if (scrub) {
     skidTimer -= dt;
     if (skidTimer <= 0) {
-      skidTimer = 0.02;
+      skidTimer = Math.min(0.03, 0.9 / Math.max(speed, 1));
       const backX = state.pos.x - fwd.x * 1.45, backZ = state.pos.z - fwd.z * 1.45;
       for (const sgn of [-1, 1]) {
-        skids.add(backX + right.x * 0.92 * sgn, newGroundH - CAR_LIFT + 0.03, backZ + right.z * 0.92 * sgn, fwd.x, fwd.z);
+        skids.add(backX + right.x * CAR.half * sgn, newGroundH - CAR_LIFT + 0.03, backZ + right.z * CAR.half * sgn, state.vel.x / Math.max(state.vel.length(), 0.1), state.vel.z / Math.max(state.vel.length(), 0.1));
       }
       dust.spawn(backX, newGroundH + 0.3, backZ,
         -state.vel.x * 0.15 + (Math.random() - 0.5) * 3, 1.5 + Math.random() * 2, -state.vel.z * 0.15 + (Math.random() - 0.5) * 3,
         0.8, 0.85, 0.85, 0.9);
     }
+  }
+  if (drifting) {
+    // still building the drift score
   } else if (state.driftEndTimer > 0) {
     state.driftEndTimer -= dt;
     if (state.driftEndTimer <= 0 && state.driftAccum > 35) {
@@ -3190,45 +3401,17 @@ function physics(dt) {
     }
   }
 
-  // obstacle collisions
-  const cci = Math.floor((state.pos.x + off.x) / CH), ccj = Math.floor((state.pos.z + off.z) / CH);
-  for (let dj = -1; dj <= 1; dj++) {
-    for (let di = -1; di <= 1; di++) {
-      const c = chunks.get(chunkKey(cci + di, ccj + dj));
-      if (!c) continue;
-      for (const ob of c.obstacles) {
-        if (ob.h && state.pos.y > ob.baseY + ob.h + 0.5) continue; // cleared the rooftop
-        const dx = (state.pos.x + off.x) - ob.x;
-        const dz = (state.pos.z + off.z) - ob.z;
-        const rr = ob.r + 1.05;
-        const d2 = dx * dx + dz * dz;
-        if (d2 < rr * rr && d2 > 0.0001) {
-          const d = Math.sqrt(d2);
-          const nx = dx / d, nz = dz / d;
-          state.pos.x += nx * (rr - d);
-          state.pos.z += nz * (rr - d);
-          const vn = state.vel.x * nx + state.vel.z * nz;
-          if (vn < 0) {
-            state.vel.x -= nx * vn * 1.6;
-            state.vel.z -= nz * vn * 1.6;
-            if (-vn > 5) {
-              audio.thud(); state.shake = Math.min(0.8, -vn * 0.04);
-              burstSparks(state.pos.x - nx, state.pos.y + 0.6, state.pos.z - nz, Math.min(40, 10 - vn * 2 | 0), 6);
-            }
-            if (-vn > 8) breakCombo();
-          }
-        } else if (!ob.nm && d2 < (ob.r + 3.2) * (ob.r + 3.2) && speed > 16) {
-          // near miss: thread past an obstacle at speed
-          ob.nm = true;
-          const pts = comboPoints(30);
-          addScore(pts);
-          state.comboTimer = Math.max(state.comboTimer, 3);
-          if (performance.now() - lastPopupAt > 1200) showPopup('NEAR MISS +' + pts, '#9dffb0');
-        } else if (ob.nm && d2 > (ob.r + 9) * (ob.r + 9)) {
-          ob.nm = false;
-        }
-      }
-    }
+  // near misses: thread past an obstacle at speed
+  for (const ob of nearObs) {
+    if (ob.quiet) continue;
+    const dx = state.pos.x + off.x - ob.x, dz = state.pos.z + off.z - ob.z, d2 = dx * dx + dz * dz;
+    if (!ob.nm && d2 < (ob.r + 3) * (ob.r + 3) && speed > 16) {
+      ob.nm = true;
+      const pts = comboPoints(30);
+      addScore(pts);
+      state.comboTimer = Math.max(state.comboTimer, 3);
+      if (performance.now() - lastPopupAt > 1200) showPopup('NEAR MISS +' + pts, '#9dffb0');
+    } else if (ob.nm && d2 > (ob.r + 9) * (ob.r + 9)) ob.nm = false;
   }
 
   // orbs
@@ -3289,15 +3472,24 @@ function physics(dt) {
   state.odo += speed * dt / 1000;
 
   // engine audio
-  audio.update(clamp(speed / 60, 0, 1), throttle, drifting, state.nitroActive);
+  audio.update(clamp(speed / 60, 0, 1), throttle, scrub, state.nitroActive, drv.rpm);
 
   // wheel visuals
-  state.steerVis += ((-steer * 0.42) - state.steerVis) * (1 - Math.exp(-12 * dt));
-  for (const p of car.frontPivots) p.rotation.y = state.steerVis;
-  for (const w of car.wheels) w.rotation.x += vf / car.wheelR * dt;
+  state.steerVis = drv.steer;
+  for (const p of car.frontPivots) p.rotation.y = drv.steer;
+  WHEELS.forEach((w, i) => {
+    const v = !w.front && drv.lock ? 0 : vf + (!w.front ? drv.spin * 12 : 0);
+    car.wheels[i].rotation.x += v / car.wheelR * dt;
+    // wheels follow the ground while the body moves on its springs
+    const y = w.restY + clamp(w.gap || 0, -0.10, 0.13);
+    w.node.position.y += (y - w.node.position.y) * Math.min(1, 30 * dt);
+  });
 
-  // place car
-  car.group.position.copy(state.pos);
+  // place the body: it rotates about its centre of gravity
+  const lean = IS_BIKE && state.grounded ? 0 : state.roll;
+  const cp = Math.cos(state.pitch), sr = Math.sin(lean), cr = Math.cos(lean), sp = Math.sin(state.pitch);
+  const cx = sr * CAR.cg, cy = CAR.cg - cr * cp * CAR.cg, cz = -cr * sp * CAR.cg;
+  car.group.position.set(state.pos.x + right.x * cx + fwd.x * cz, state.pos.y + cy, state.pos.z + right.z * cx + fwd.z * cz);
   car.group.rotation.y = state.heading;
   car.group.rotation.x = state.pitch;
   car.group.rotation.z = state.roll;
@@ -3308,9 +3500,19 @@ function updateCamera(dt) {
   const speed = state.vel.length();
   fwd.set(Math.sin(state.heading), 0, Math.cos(state.heading));
   let target, look;
+  // the chase view swings toward the direction of travel, so slides are visible
+  const travel = speed > 4 && state.vel.dot(fwd) > 0 ? wrapPi(Math.atan2(state.vel.x, state.vel.z) - state.heading) * 0.55 : 0;
+  camYaw += wrapPi(state.heading + travel - camYaw) * (1 - Math.exp(-(started ? 6.5 : 3) * dt));
+  camPush += ((state.nitroActive ? 1.6 : 0) + clamp((speed - camSpeed) / Math.max(dt, 0.004) * 0.09, -0.9, 1.1) - camPush) * (1 - Math.exp(-3.5 * dt));
+  camSpeed = speed;
   if (camMode === 0) { // chase
-    target = _v3a.copy(state.pos).addScaledVector(fwd, -(7.4 + speed * 0.055)).add(_v3b.set(0, 3.1 + speed * 0.02, 0));
-    look = camLook.copy(state.pos).addScaledVector(fwd, 6).add(_v3b.set(0, 1.4, 0));
+    _v3b.set(Math.sin(camYaw), 0, Math.cos(camYaw));
+    camHigh += (state.pos.y - camHigh) * (1 - Math.exp(-9 * dt));
+    if (Math.abs(camHigh - state.pos.y) > 6) camHigh = state.pos.y;
+    const back = 6.6 + speed * 0.022 + camPush;
+    target = _v3a.set(state.pos.x - _v3b.x * back, camHigh + 2.5 + speed * 0.008, state.pos.z - _v3b.z * back);
+    target.y = Math.max(target.y, surfaceHeight(target.x + off.x, target.z + off.z) + 0.9);
+    look = camLook.set(state.pos.x + _v3b.x * 5, camHigh + 1.15, state.pos.z + _v3b.z * 5);
   } else if (camMode === 1) { // hood
     target = _v3a.copy(state.pos).addScaledVector(fwd, 0.4).add(_v3b.set(0, 1.35, 0));
     look = camLook.copy(state.pos).addScaledVector(fwd, 30).add(_v3b.set(0, 0.8, 0));
@@ -3318,7 +3520,7 @@ function updateCamera(dt) {
     target = _v3a.copy(state.pos).addScaledVector(fwd, -16).add(_v3b.set(0, 17, 0));
     look = camLook.copy(state.pos).addScaledVector(fwd, 10);
   }
-  const k = camMode === 1 ? 1 : 1 - Math.exp(-5.5 * dt);
+  const k = camMode === 1 ? 1 : 1 - Math.exp(-(camMode === 0 ? 40 : 5.5) * dt);
   camPos.lerp(target, k);
   camera.position.copy(camPos);
   if (state.shake > 0.005) {
@@ -3368,6 +3570,8 @@ function updateSnow(dt) {
 function updateHUD(dt) {
   const kmh = Math.round(state.vel.length() * 3.6);
   if (kmh !== lastSpeedShown) { hud.speed.textContent = kmh; lastSpeedShown = kmh; }
+  const gear = state.vel.dot(fwd) < -0.5 ? 'R' : String(drv.gear);
+  if (gear !== hud.gear.textContent) hud.gear.textContent = gear;
   hud.nitro.style.width = state.nitro.toFixed(0) + '%';
   hud.odo.textContent = state.odo.toFixed(1);
   biomeTimer -= dt;

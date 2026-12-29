@@ -57,7 +57,10 @@ Pick from the title screen (or via URL):
 
 ## The driving
 
-- Arcade physics with proper drifting — hold **SPACE** while turning to slide,
+- A real vehicle model: sprung wheels, weight transfer, tyres that grip, peak and
+  slide, a six-speed gearbox, and less grip on dirt, sand and snow. Trees, rocks,
+  walls, guardrails and lamp posts are solid, and off-centre hits spin you round.
+- Drifting — hold **SPACE** while turning to slide,
   leaving skid marks and tire smoke. Long drifts bank score.
 - **Nitro orbs** float along the roads; collect them and hit **SHIFT** for
   flame-spitting boost with a cyan exhaust trail.
