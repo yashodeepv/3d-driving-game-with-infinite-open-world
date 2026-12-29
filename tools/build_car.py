@@ -5,12 +5,13 @@
 
 Blender axes: X = right, Z = up, front of the car = -Y (glTF export turns that into +Z).
 """
-import base64, math, os, re, sys
+import math, os, sys
 import bpy, bmesh
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pack
 bpy.ops.wm.read_factory_settings(use_empty=True)
 COL = bpy.context.scene.collection
 
@@ -213,12 +214,6 @@ def join(objs, name, angle=58):
     bpy.ops.object.shade_smooth_by_angle(angle=math.radians(angle))
     return o
 body = join(parts, 'body')
-# box-projected UVs in metres, for the metallic flake map
-uv = body.data.uv_layers.active or body.data.uv_layers.new()
-for p in body.data.polygons:
-    a = max(range(3), key=lambda i: abs(p.normal[i])); i, j = [(1, 2), (0, 2), (0, 1)][a]
-    for l in p.loop_indices:
-        c = body.data.vertices[body.data.loops[l].vertex_index].co; uv.data[l].uv = (c[i], c[j])
 
 # ---------------------------------------------------------------- wheel (outer face = +X)
 def lathe(name, prof, mat, seg=48):
@@ -268,11 +263,5 @@ if '--' in sys.argv:                                       # preview render of t
         sc.render.filepath = png.replace('.png', f'_{tag}.png'); bpy.ops.render.render(write_still=True)
     for o in tmp: bpy.data.objects.remove(o)
 
-glb = os.path.join(ROOT, 'assets', 'car.glb')
-bpy.ops.export_scene.gltf(filepath=glb, export_format='GLB', export_yup=True, export_apply=True, export_animations=False)
-data = open(glb, 'rb').read()
-print('CAR', len(data) // 1024, 'KB', {o.name: len(o.data.loop_triangles) or sum(len(p.vertices) - 2 for p in o.data.polygons) for o in (body, wheel, cal)})
-page = os.path.join(ROOT, 'index.html'); html = open(page, encoding='utf8').read()
-tag = '<script type="text/plain" id="car-glb">'                # embedded, so double-clicking index.html still works
-new = re.sub(re.escape(tag) + r'.*?</script>', lambda m: tag + base64.b64encode(data).decode() + '</script>', html, flags=re.S)
-if new != html: open(page, 'w', encoding='utf8').write(new); print('embedded in index.html')
+bpy.ops.export_scene.gltf(filepath=os.path.join(pack.ROOT, 'assets', 'car.glb'), export_format='GLB', export_yup=True, export_animations=False, export_apply=True, export_texcoords=False)
+pack.embed('car')

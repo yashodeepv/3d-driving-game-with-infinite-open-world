@@ -6,11 +6,12 @@ Each plant is one mesh: tapered bark tubes plus leaf cards textured by the game'
 leaf atlas (left half = broadleaf spray, right half = needles). Bark uses the UV
 point (0.5, 0.01), (v = 0.99 after glTF export), which is opaque in the atlas. Every plant has a *_lo version.
 """
-import base64, math, os, random, re
+import math, os, random, sys
 import bpy
 from mathutils import Vector, Matrix
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pack
 bpy.ops.wm.read_factory_settings(use_empty=True)
 MAT = bpy.data.materials.new('tree')
 BARK_UV = (0.5, 0.01)
@@ -142,10 +143,5 @@ for lo, tag in ((False, ''), (True, '_lo')):
     broadleaf('oak' + tag, 11, lo, 6.6, 1.0); broadleaf('ash' + tag, 27, lo, 8.0, .72)
     conifer('pine' + tag, 5, lo, 8.6); saguaro('saguaro' + tag, 3, lo); shrub('shrub' + tag, 8, lo)
 
-glb = os.path.join(ROOT, 'assets', 'trees.glb')
-bpy.ops.export_scene.gltf(filepath=glb, export_format='GLB', export_yup=True, export_animations=False, export_vertex_color='ACTIVE')
-data = open(glb, 'rb').read(); print('TREES', len(data) // 1024, 'KB')
-page = os.path.join(ROOT, 'index.html'); html = open(page, encoding='utf8').read()
-tag = '<script type="text/plain" id="trees-glb">'
-new = re.sub(re.escape(tag) + r'.*?</script>', lambda m: tag + base64.b64encode(data).decode() + '</script>', html, flags=re.S)
-if new != html: open(page, 'w', encoding='utf8').write(new); print('embedded in index.html')
+bpy.ops.export_scene.gltf(filepath=os.path.join(pack.ROOT, 'assets', 'trees.glb'), export_format='GLB', export_yup=True, export_animations=False, export_vertex_color='ACTIVE')
+pack.embed('trees')

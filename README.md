@@ -23,7 +23,7 @@ Pick from the title screen (or via URL):
 - **Car** 🏎 or **Bike** 🏍 — the bike is a neon café-racer with a rider that
   leans hard into every corner (`?vehicle=bike`).
 - **Open** 🏔 or **City** 🌆 — the open world is endless wilderness and winding
-  highways; the city is an infinite downtown of skyscrapers with lit windows,
+  highways; the city is an infinite downtown of brick walk-ups, lofts and towers with rooms behind the windows,
   a tight street grid, and sidewalks (`?world=city`).
 
 ## The world
@@ -36,7 +36,7 @@ Pick from the title screen (or via URL):
   threading mountain passes.
 - **Three biomes** that blend into each other: green meadows and deep forest,
   crimson dunes with saguaros, and snowfields with pines, falling snow, and
-  glowing ice crystals.
+  snow-capped crags.
 - **Mountains, lakes, and beaches** carved by ridged noise — crest a hill fast
   enough and you'll catch air.
 - **A full day/night cycle**: synthwave sunsets, stars and moonlight, automatic
@@ -47,7 +47,7 @@ Pick from the title screen (or via URL):
 - **Soft shadows** that blur with distance, **volumetric light** shafts and
   headlight beams, and **subsurface scattering** through foliage and snow.
 - **Real glow**: HDR bloom post-processing makes the neon, headlights, nitro
-  flames, beacons, and sun genuinely radiate — strongest after dark.
+  flames, shop signs, and sun genuinely radiate — strongest after dark.
 - **A live HDR sky** with sun, moon and drifting clouds that blush pink at sunset.
   It is re-captured as an environment map, so it also lights and reflects in
   everything as the day passes.
@@ -62,8 +62,8 @@ Pick from the title screen (or via URL):
   walls, guardrails and lamp posts are solid, and off-centre hits spin you round.
 - Drifting — hold **SPACE** while turning to slide,
   leaving skid marks and tire smoke. Long drifts bank score.
-- **Nitro orbs** float along the roads; collect them and hit **SHIFT** for
-  flame-spitting boost with a cyan exhaust trail.
+- **Nitro** recharges by itself; hold **SHIFT** for a flame-spitting boost with
+  a cyan exhaust trail.
 - **Neon jump ramps** appear along the roads — symmetric wedges you can hit
   from either direction, plus curved **kicker ramps** that fling you into a
   backflip. In the air, W/S flip and A/D barrel-roll; land clean rotations for
@@ -71,13 +71,10 @@ Pick from the title screen (or via URL):
 - **Nitro works mid-air** too — hold it off a jump for extra distance and to
   spin faster. Roads come in textured **asphalt** (grain, cracks, lane paint)
   and **dirt** (gravel with wheel ruts) varieties.
-- **Checkpoint beacons**: a pillar of light marks a target down the road
-  network, with a HUD arrow and countdown. Reach it in time for bonus points
-  and a nitro refill.
-- **Combo multiplier**: drifts, air, orbs, near misses, and checkpoints chain
-  into up to a ×8 score multiplier — crash hard or miss a checkpoint and it
-  resets.
-- Air time, drift chains, and orbs all feed your score (best is saved locally).
+- No collectables, timers or targets: just drive.
+- **Combo multiplier**: drifts, air and near misses chain into up to a ×8 score
+  multiplier — crash hard and it resets.
+- Air time and drift chains feed your score (best is saved locally).
 - Procedural engine, wind, and skid audio synthesized live with WebAudio.
 - **Gamepad support**: left stick steers, RT/LT gas & brake, A drift, X/RB
   nitro, Y camera, B rescue, Start pause.
@@ -91,7 +88,7 @@ Pick from the title screen (or via URL):
 | SHIFT | nitro boost |
 | C | cycle camera (chase / hood / cinematic) |
 | R | rescue — teleport to the nearest road |
-| M / P / H | mute · pause · hide HUD hints |
+| M / P / H | mute · pause menu · show key hints |
 
 ## Mobile
 
@@ -126,12 +123,16 @@ Resolution drops automatically if the GPU cannot keep up.
 
 ## Models
 
-The car and the vegetation are modelled by Python scripts in Blender. Each script
+The car, the bike with its rider, the vegetation, the rocks and the city
+buildings are modelled by Python scripts in Blender. Each script
 writes a `.glb` to `assets/` and embeds it in `index.html`, so the game stays one file:
 
 ```sh
 blender -b --factory-startup -P tools/build_car.py
+blender -b --factory-startup -P tools/build_bike.py
 blender -b --factory-startup -P tools/build_trees.py
+blender -b --factory-startup -P tools/build_rocks.py
+blender -b --factory-startup -P tools/build_city.py
 ```
 
 ## Tech
