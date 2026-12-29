@@ -64,3 +64,37 @@ Commit range: 6e3dbf5..6aa85ee
    Improve: fix models before adding effects, give each patched material its
    own shader cache key, check texture direction on the first export, and test
    on a real phone. Next candidates: the bike and rider, rocks and buildings.
+
+## 2026-12-29: Vehicle physics
+
+Commit range: 4aa098b..6b9e4c1
+
+1. What was supposed to happen?
+   Fix the driving physics, which felt bad, for both the car and the bike.
+
+2. What actually happened?
+   The handling code was replaced with a sprung vehicle model. On a flat test
+   track the car went from 4.5 g to about 1.3 g in corners, from 1.4 s to 2.7 s
+   for 0-100 km/h, and from 10 m to 27 m to stop from 100 km/h. Top speed rose
+   from about 180 to 230 km/h. Guardrails and lamp posts became solid. Ten
+   simulated minutes of random driving gave no invalid numbers, no sinking
+   through the ground and no driving into buildings. Frame time stayed at about
+   12 ms. Manual air tricks, a gamepad, a real phone and the feel by hand were
+   not tested.
+
+3. Why were there differences?
+   Went well: measuring the old handling first turned "bad" into numbers, and
+   the same bench then caught two faults: curved ramps had lost their backflip
+   and the bike lost tyre contact at full lean. Jumps on real ramps showed the
+   bike wiping out with hands off, because levelling gave up at steep angles.
+   Went wrong: the first random-driving run called the world streamer with the
+   wrong arguments, so there was little scenery to hit and it had to be rerun.
+   Too many test pages at once overloaded the computer and timed out. The
+   recent AAR entries were not reviewed before this work began.
+
+4. What can we do differently next time?
+   Sustain: measure before changing, and keep one bench for old and new.
+   Improve: read the AAR before starting, check that a test really exercises
+   the world, run at most two test pages at a time, take timings alone, and
+   have a person drive it before calling the feel done. Still open: a real
+   phone, a gamepad, manual tricks, and a modelled bike and rider.
