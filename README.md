@@ -40,10 +40,18 @@ Pick from the title screen (or via URL):
   enough and you'll catch air.
 - **A full day/night cycle**: synthwave sunsets, stars and moonlight, automatic
   headlights, and neon underglow after dark.
+- **Surfaces with depth**: procedural noise drives matching normal, roughness and
+  ambient-occlusion maps for turf, rock, sand, snow, tarmac, dirt and façades.
+- **Planar reflections** on lakes and on rain-slick city streets.
+- **Soft shadows** that blur with distance, **volumetric light** shafts and
+  headlight beams, and **subsurface scattering** through foliage and snow.
 - **Real glow**: HDR bloom post-processing makes the neon, headlights, nitro
   flames, beacons, and sun genuinely radiate — strongest after dark.
-- **A shader sky dome** with gradient sky, sun halo, and moon glow, plus
-  drifting clouds that blush pink at sunset.
+- **A live HDR sky** with sun, moon and drifting clouds that blush pink at sunset.
+  It is re-captured as an environment map, so it also lights and reflects in
+  everything as the day passes.
+- **Soft particles** (smoke, spray, sparks, nitro plume, snow, pollen, fireflies),
+  **motion blur**, and a **color grade** that follows time of day and biome.
 - **Animated water** with rolling waves and sun glitter on the lakes.
 
 ## The driving
@@ -101,6 +109,16 @@ Append `?touch=1` to any URL to force the touch UI on desktop for testing.
 
 Every load generates a fresh world. The seed is shown on the title screen —
 add `?seed=12345` to the URL to revisit or share a world.
+
+## Graphics options
+
+| URL parameter | Effect |
+|---|---|
+| `?quality=low` / `high` | preset (touch devices default to `low`) |
+| `?off=ao,volumetric,reflection,motionblur,sss,grade` | switch off any of these effects |
+| `?time=0.5` | start time: 0 sunrise, 0.25 noon, 0.5 sunset, 0.75 midnight |
+
+Resolution drops automatically if the GPU cannot keep up.
 
 ## Tech
 
