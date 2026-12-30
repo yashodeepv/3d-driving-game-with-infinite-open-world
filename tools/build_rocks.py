@@ -68,6 +68,7 @@ def rock(name, kind, seed, squash, sink, hi=620, lo=90):
 rock('boulder1', 'boulder', 4, .80, -.10); rock('boulder2', 'boulder', 17, .66, -.12)
 rock('slab1', 'slab', 6, .72, -.14); rock('slab2', 'slab', 23, .98, -.18)
 rock('crag1', 'crag', 9, 1.10, -.16); rock('crag2', 'crag', 31, .82, -.12)
+rock('boulder3', 'boulder', 52, 1.0, -.16); rock('slab3', 'slab', 41, .50, -.10); rock('crag3', 'crag', 58, 1.45, -.2)
 rocks = [o for o in COL.objects]
 print('ROCK tris', {o.name: len(o.data.polygons) for o in rocks})
 

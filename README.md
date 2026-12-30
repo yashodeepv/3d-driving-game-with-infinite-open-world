@@ -37,6 +37,10 @@ Pick from the title screen (or via URL):
 - **Three biomes** that blend into each other: green meadows and deep forest,
   crimson dunes with saguaros, and snowfields with pines, falling snow, and
   snow-capped crags.
+- **Groves, clearings and boulder fields**: noise decides where they go, every copy
+  gets its own size, lean, tint and shape, and grass grows around the car. Only what
+  is on screen (or casts a shadow or reflection there) is sent to the GPU; things
+  behind you, behind a hill or too small to notice are skipped.
 - **Mountains, lakes, and beaches** carved by ridged noise — crest a hill fast
   enough and you'll catch air.
 - **A full day/night cycle**: synthwave sunsets, stars and moonlight, automatic
