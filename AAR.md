@@ -135,3 +135,37 @@ Commit range: 16a43e9..02b7016
    other glowing scenery as collectables when asked to remove them, and test on
    a real phone. Next candidates: a cheaper city shader for reflections, and
    handlebars that steer.
+
+## 2026-12-30: Dense scenery, on-screen-only rendering
+
+Commit range: c7c023b..097bba7
+
+1. What was supposed to happen?
+   Make the countryside full instead of sparse and repeated, and draw only what
+   is on screen to save processing and memory.
+
+2. What actually happened?
+   About 78,000 plants and stones now stand around the car in a meadow, up from
+   about 2,000, plus grass. There are 14 plant and 9 rock models, and every copy
+   is reshaped. Only 2 to 12 percent is drawn in a frame. In 48 test views the
+   picture matched drawing everything, pixel for pixel. On an Apple M5 at Retina
+   size, city frames went from about 14.4 to 13.6 ms, valleys rose from 10 to
+   12.4 ms and open meadows from 11 to 15.4 ms. Scenery memory rose from 14 to
+   46 MB and the download from 0.8 to 1.1 MB. Menu, handling, jump, crash and
+   placement tests passed. A real phone was not tested; its emulated mode went
+   from 2.8 to 4.1 ms.
+
+3. Why were there differences?
+   Went well: comparing the culled picture with the full one caught long shadows
+   going missing at low sun, which no screenshot had shown. Switching parts off
+   one at a time showed where frame time went.
+   Went wrong: the first version was not full enough for the player, because
+   density was judged against the old scene instead of a real forest. Processing
+   and memory went up in the countryside, not down: culling pays for most of the
+   added plants but not all of them.
+
+4. What can we do differently next time?
+   Sustain: test culling by comparing pixels, and time old and new back to back.
+   Improve: judge fullness from ordinary spots on the road and show the player a
+   picture before polishing. Next candidates: flat picture stand-ins for far
+   trees, hiding trees behind other trees, and a real phone test.
